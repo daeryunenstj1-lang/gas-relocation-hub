@@ -174,7 +174,7 @@
         .gcal-pill.cont-r { border-top-right-radius:0; border-bottom-right-radius:0; margin-right:-2px; }
 
         /* Selected Day Bottom Strip */
-        .gcal-day-strip { flex-shrink:0; max-height:175px; overflow-y:auto; border-top:1px solid #dadce0; background:#f8f9fa; padding:8px 12px; display:flex; flex-direction:column; gap:6px; }
+        .gcal-day-strip { flex-shrink:0; max-height:190px; overflow-y:auto; border-top:1px solid #dadce0; background:#f8f9fa; padding:8px 12px calc(76px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:6px; }
         .gcal-strip-hd { display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:700; color:#1f1f1f; }
         .gcal-strip-item { display:flex; align-items:flex-start; gap:8px; padding:7px 10px; border-radius:8px; background:#fff; border:1px solid #e8eaed; cursor:pointer; }
         .gcal-strip-bar { width:4px; align-self:stretch; border-radius:4px; flex-shrink:0; }
@@ -189,7 +189,7 @@
         .gcal-tg-dcol-hd .num { width:28px; height:28px; margin:2px auto 0; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:500; color:#3c4043; }
         .gcal-tg-dcol-hd.today .dow { color:#1a73e8; }
         .gcal-tg-dcol-hd.today .num { background:#1a73e8; color:#fff; font-weight:700; }
-        .gcal-tg-scroll { flex:1; overflow-y:auto; position:relative; -webkit-overflow-scrolling:touch; }
+        .gcal-tg-scroll { flex:1; overflow-y:auto; position:relative; -webkit-overflow-scrolling:touch; padding-bottom:84px; }
         .gcal-tg-body { display:grid; position:relative; }
         .gcal-hours-col { position:relative; border-right:1px solid #dadce0; background:#fff; }
         .gcal-hour-lbl { position:absolute; left:0; right:6px; text-align:right; font-size:10px; color:#70757a; transform:translateY(-6px); }
@@ -206,7 +206,7 @@
         .gcal-now-dot { position:absolute; left:-4px; top:-4px; width:10px; height:10px; border-radius:99px; background:#ea4335; }
 
         /* Agenda View */
-        .gcal-agenda { flex:1; overflow-y:auto; padding:0 0 84px; background:#fff; -webkit-overflow-scrolling:touch; }
+        .gcal-agenda { flex:1; overflow-y:auto; padding:0 0 96px; background:#fff; -webkit-overflow-scrolling:touch; }
         .gcal-ag-month { position:sticky; top:0; z-index:5; padding:10px 16px; font-size:calc(14.5px * var(--gcal-zoom, 1)); font-weight:700; color:#1f1f1f; background:linear-gradient(135deg,#e8f0fe 0%,#f8f9fa 100%); border-bottom:1px solid #dadce0; }
         .gcal-ag-row { display:grid; grid-template-columns:56px 1fr; gap:8px; padding:10px 14px; border-bottom:1px solid #f1f3f4; }
         .gcal-ag-date { text-align:center; }
@@ -228,14 +228,17 @@
         .gcal-cal-chk { display:flex; align-items:center; gap:12px; padding:8px 20px; cursor:pointer; font-size:13px; font-weight:500; color:#3c4043; }
         .gcal-cal-box { width:18px; height:18px; border-radius:4px; border:2px solid; display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; font-weight:800; flex-shrink:0; }
 
-        /* Google 4-Color FAB */
+        /* Google 4-Color FAB (floats cleanly above Naver-style translucent dock) */
         .gcal-fab {
-          position:absolute; right:16px; bottom:16px; z-index:20;
-          width:52px; height:52px; border-radius:16px; border:none;
-          background:#ffffff; box-shadow:0 4px 14px rgba(0,0,0,0.22), 0 1px 4px rgba(0,0,0,0.12);
+          position:absolute; right:16px; bottom:calc(82px + env(safe-area-inset-bottom)); z-index:20;
+          width:50px; height:50px; border-radius:16px; border:none;
+          background:rgba(255,255,255,0.92); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+          box-shadow:0 4px 14px rgba(0,0,0,0.2), 0 1px 4px rgba(0,0,0,0.1);
           display:flex; align-items:center; justify-content:center; cursor:pointer;
+          transition: bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s ease;
         }
-        .gcal-fab:active { transform:scale(0.93); }
+        body.nav-compact .gcal-fab { bottom:calc(62px + env(safe-area-inset-bottom)); transform:scale(0.9); }
+        .gcal-fab:active { transform:scale(0.86); }
 
         /* Modals */
         .gcal-modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.42); z-index:55; display:flex; align-items:center; justify-content:center; padding:12px; }
