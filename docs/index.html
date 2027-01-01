@@ -378,17 +378,9 @@
         <button id="fabAdd" class="fab" title="새 공사 추가">＋</button>
       </section>
 
-      <!-- TAB 2: 일정 타임라인 (배관 / 연결·태핑) -->
+      <!-- TAB 2: 구글 캘린더 동일 UI (월 · 주 · 3일 · 일 · 일정) -->
       <section id="tab-schedule" class="view-pane hidden">
-        <div class="filter-bar">
-          <button class="chip on sch-filter" data-kind="ALL">전체 일정</button>
-          <button class="chip sch-filter" data-kind="연결">🔗 연결(태핑)</button>
-          <button class="chip sch-filter" data-kind="배관">🔧 배관</button>
-          <div style="flex:1;"></div>
-          <button class="btn" onclick="exportTapCsv()">🔗 태핑CSV</button>
-          <button class="btn btn-primary" onclick="exportIcs()">📅 아웃룩(.ics)</button>
-        </div>
-        <div id="scheduleList" class="scroll-body"></div>
+        <div id="gcalMount" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;"></div>
       </section>
 
       <!-- TAB 3: 2차원 문서함 -->
@@ -495,9 +487,13 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="./js/project-block.js"></script>
+  <script src="./js/calendar-block.js"></script>
+  <script src="./js/calendar-ui.js"></script>
   <script>
     const PB = window.ProjectBlock;
+    const CB = window.CalendarBlock;
     const repo = new PB.LocalProjectRepository();
+    const calService = new CB.CalendarService();
     const loaded = repo.load() || PB.createSampleData();
 
     let board = loaded.board;
@@ -510,7 +506,6 @@
     let grps = { approval: true, permit: true, docs: true, pipe: true, conn: true };
     let collapsed = new Set();
     let userViewOverride = null;
-    let schKindFilter = 'ALL';
     let axis2D = 'project';
     let key2D = 'ALL';
     let drwPid = null;
@@ -611,6 +606,7 @@
 
     function renderChrome() {
       $('hdTitle').textContent = NAV_TITLES[activeNav] || '공정관리';
+      document.querySelector('.app-header').classList.toggle('hidden', activeNav === 'schedule');
       document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === activeNav));
       ['board', 'schedule', 'docs', 'logs', 'tools'].forEach((n) => $('tab-' + n).classList.toggle('hidden', n !== activeNav));
       document.querySelectorAll('.role-btn').forEach((b) => b.classList.toggle('active', b.dataset.role === role));
@@ -763,36 +759,21 @@
       $('cardView').innerHTML = html;
     }
 
-    function renderSchedule() {
-      document.querySelectorAll('.sch-filter').forEach((b) => b.classList.toggle('on', b.dataset.kind === schKindFilter));
-      const events = [];
-      scopedBoard().all().forEach((p) => {
-        p.getSchedules(schKindFilter === 'ALL' ? null : schKindFilter).forEach((s) => {
-          events.push({ p, s });
-        });
-      });
-      events.sort((a, b) => (a.s.startDate || '9999').localeCompare(b.s.startDate || '9999'));
+    const gcalUI = new window.GoogleCalendarUI($('gcalMount'), {
+      service: calService,
+      getProjects: () => scopedBoard().all(),
+      getBoard: () => board,
+      getRole: () => role,
+      getRegion: () => $('qRegion').value,
+      onMutate: () => { persist(); renderBoard(); },
+      onOpenProject: (pid) => { openDrawer(pid, 'edit'); },
+      onExportIcs: () => window.exportIcs(),
+      onExportTapCsv: () => window.exportTapCsv(),
+      toast,
+    });
 
-      const today = new Date().toISOString().slice(0, 10);
-      $('scheduleList').innerHTML = events.length ? events.map(({ p, s }) => {
-        let dBadge = '';
-        if (s.startDate) {
-          const diff = Math.round((new Date(s.startDate) - new Date(today)) / 86400000);
-          dBadge = diff === 0 ? '오늘' : diff > 0 ? `D-${diff}` : `D+${Math.abs(diff)}`;
-        }
-        return `<div class="app-card">
-          <div class="card-top">
-            <div class="card-title" onclick="openDrawer('${p.projectId}','edit')">${p.name}</div>
-            <span class="pill ${cls(s.workType)}" onclick="cycleWork('${p.projectId}','${s.kind}',${s.roundNo})">${s.workType || '미정'}</span>
-          </div>
-          <div class="card-meta">
-            <span class="tag">${s.kind} ${s.roundNo}차</span>
-            <span class="tag">${p.region}</span>
-            <b>${PB.shortDate(s.startDate)} ~ ${PB.shortDate(s.endDate)}</b>
-            ${dBadge ? `<span class="tag" style="color:var(--primary);">${dBadge}</span>` : ''}
-          </div>
-        </div>`;
-      }).join('') : `<div style="text-align:center;padding:40px;color:var(--muted);">등록된 일정이 없습니다.</div>`;
+    function renderSchedule() {
+      gcalUI.render();
     }
 
     function renderDocs() {
@@ -959,6 +940,7 @@
     window.resetDemo = () => {
       if (!confirm('샘플 데이터로 초기화할까요?')) return;
       repo.reset();
+      calService.resetCustom();
       const fresh = PB.createSampleData();
       board = fresh.board; files = fresh.files; memos = fresh.memos; logs = fresh.logs;
       board.all().forEach(bindEvents);
@@ -977,7 +959,6 @@
     document.querySelectorAll('.role-btn').forEach((b) => { b.onclick = () => { role = b.dataset.role; closeDrawer(); renderAll(); toast(`권한 전환: ${b.textContent}`); }; });
     document.querySelectorAll('.view-btn').forEach((b) => { b.onclick = () => { userViewOverride = b.dataset.view; renderAll(); }; });
     document.querySelectorAll('.grp').forEach((b) => { b.onclick = () => { grps[b.dataset.grp] = !grps[b.dataset.grp]; renderAll(); }; });
-    document.querySelectorAll('.sch-filter').forEach((b) => { b.onclick = () => { schKindFilter = b.dataset.kind; renderSchedule(); }; });
     $('qSearch').oninput = renderBoard;
     $('qRegion').onchange = renderAll;
     $('axProj').onclick = () => { axis2D = 'project'; key2D = 'ALL'; renderDocs(); };

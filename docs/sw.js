@@ -1,9 +1,11 @@
-const CACHE_NAME = 'gas-relocation-app-v3';
+const CACHE_NAME = 'gas-relocation-app-v4';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './js/project-block.js',
+  './js/calendar-block.js',
+  './js/calendar-ui.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];
