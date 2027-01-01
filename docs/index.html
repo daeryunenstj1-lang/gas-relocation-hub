@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#2563eb" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="이설공정" />
+  <meta name="apple-mobile-web-app-title" content="공사통합관리" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <title>이설공정 · 공급시설 이설공사 앱</title>
+  <title>공사통합관리</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -315,13 +315,69 @@
 
     .btn-lock { background: var(--content); color: var(--muted); border-color: var(--border); padding: 4px 8px; font-size: 11.5px; }
     .btn-lock.locked { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
+
+    /* Inline Dropdown Selectors (드랍박스) */
+    .cell-sel {
+      width: 100%; height: 100%; border: none; background: transparent;
+      font-family: inherit; font-size: 11.5px; font-weight: 700; color: inherit;
+      text-align: center; text-align-last: center; cursor: pointer; padding: 0 2px;
+      outline: none; border-radius: 0; appearance: auto;
+    }
+    .cell-stage-wrap { display: flex; align-items: center; justify-content: center; gap: 1px; height: 100%; padding: 0 2px; }
+    .cell-stage-wrap .cell-sel { width: auto; flex: 1; min-width: 0; font-size: 11px; padding: 0; }
+    .cell-clip {
+      border: none; background: transparent; padding: 1px 2px; border-radius: 4px;
+      font-size: 10px; font-weight: 700; color: var(--muted); cursor: pointer; flex-shrink: 0; line-height: 1;
+    }
+    .cell-clip.has { color: var(--primary); background: rgba(37,99,235,0.12); }
+    .cell-clip.open { background: var(--primary); color: #fff; }
+    .pill-sel {
+      padding: 3px 6px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--content); color: var(--fg);
+      cursor: pointer; outline: none;
+    }
+    .tag-sel {
+      padding: 2px 5px; border-radius: 6px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--grid); background: var(--content); color: var(--fg); cursor: pointer;
+    }
+
+    /* Expandable Stage-File Accordion (공정 클릭 시 파일 늘어짐) */
+    tr.stage-expand-row td {
+      background: #f8fafc !important;
+      text-align: left !important;
+      height: auto !important;
+      padding: 10px 14px !important;
+      white-space: normal !important;
+      border-bottom: 2px solid #bfdbfe !important;
+    }
+    .stage-panel {
+      display: flex; flex-direction: column; gap: 7px;
+      background: #ffffff; border: 1px solid #bfdbfe; border-radius: 10px;
+      padding: 10px 12px; box-shadow: 0 3px 10px rgba(37,99,235,0.08);
+    }
+    .stage-panel-hd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--grid); }
+    .stage-file-item {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 7px 9px; border-radius: 8px; border: 1px solid var(--grid); background: var(--content);
+    }
+    .m-stage-bar { display: flex; flex-wrap: wrap; gap: 4px; }
+    .m-stage-chip {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 4px 8px; border-radius: 7px; border: 1px solid var(--grid); background: var(--content);
+      font-size: 11.5px; font-weight: 600; color: var(--fg); cursor: pointer;
+    }
+    .m-stage-chip.open { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,0.18); }
+    .acc-stage-row { border: 1px solid var(--grid); border-radius: 9px; background: var(--card); overflow: hidden; }
+    .acc-stage-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; cursor: pointer; }
+    .acc-stage-hd:hover { background: var(--content); }
+    .acc-stage-body { border-top: 1px solid var(--grid); background: #f8fafc; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
   </style>
 </head>
 <body>
   <div class="shell">
     <!-- Left Navigation Rail (PC Web + Mobile Landscape) -->
     <nav class="rail" aria-label="메인 메뉴">
-      <div class="rail-logo">이설</div>
+      <div class="rail-logo">공사</div>
       <button class="nav-btn active" data-nav="board"><span class="ico">📊</span><span>공정</span></button>
       <button class="nav-btn" data-nav="schedule"><span class="ico">📅</span><span>일정</span></button>
       <button class="nav-btn" data-nav="docs"><span class="ico">🗂️</span><span>문서</span></button>
@@ -334,7 +390,7 @@
       <!-- App Header -->
       <header class="app-header">
         <div class="hd-left">
-          <div id="hdTitle" class="hd-title">공정관리</div>
+          <div id="hdTitle" class="hd-title">공사통합관리</div>
         </div>
         <div class="hd-right">
           <button id="btnOrientLock" class="btn btn-lock" title="가로/세로 화면 잠금 전환">🔓 자동</button>
@@ -532,7 +588,14 @@
     const APP_COLS = [['p_doc','공문'],['p_coop','협조'],['p_plan','보고'],['p_bill','청구'],['p_pay','입금'],['p_end_rpt','완료']];
     const PER_COLS = [['l_app','신청'],['l_ok','허가'],['l_done','정산']];
     const DOC_COLS = [['d_des','설계'],['d_cp','방식'],['d_con','계약'],['d_mat','자재'],['d_bp','패스'],['d_chk','기검'],['d_gis','GIS']];
-    const NAV_TITLES = { board: '공정관리', schedule: '배관·연결 일정', docs: '2차원 문서함', logs: '자동 보안·기록', tools: '도구 및 앱 설정' };
+    const STAGE_TO_FOLDER = {
+      p_doc:'품의', p_coop:'품의', p_plan:'품의', p_bill:'품의', p_pay:'품의', p_end_rpt:'품의',
+      l_app:'인허가', l_ok:'인허가', l_done:'인허가',
+      d_des:'설계', d_cp:'설계', d_bp:'설계', d_con:'계약', d_mat:'계약', d_chk:'안전', d_gis:'준공',
+    };
+    const NAV_TITLES = { board: '공사통합관리', schedule: '일정 캘린더', docs: '2차원 문서함', logs: '자동 보안·기록', tools: '도구 및 앱 설정' };
+    let expandedBoardStage = null;   // { pid, code } for inline file dropdown in Grid/Card
+    let expandedDrawerStage = null;  // code inside drawer accordion
     const $ = (id) => document.getElementById(id);
 
     // PWA Service Worker & Install Prompt
@@ -719,6 +782,60 @@
       else renderCards(sub, list);
     }
 
+    function filesForStage(pid, code) {
+      const folder = STAGE_TO_FOLDER[code] || '서류';
+      return scopedFiles().filter((f) => {
+        if (f.pid !== pid) return false;
+        if (f.stageCode) return f.stageCode === code;
+        return f.stage === folder;
+      });
+    }
+
+    function stageOptionsHtml(currentVal) {
+      return PB.STAGE_STATUSES.map((v) => `<option value="${v}" ${currentVal === v ? 'selected' : ''}>${v || '-'}</option>`).join('');
+    }
+    function statusOptionsHtml(currentVal) {
+      return PB.PROJECT_STATUSES.map((v) => `<option value="${v}" ${currentVal === v ? 'selected' : ''}>${v}</option>`).join('');
+    }
+    function workOptionsHtml(currentVal) {
+      return PB.WORK_TYPES.map((v) => `<option value="${v}" ${currentVal === v ? 'selected' : ''}>${v || '-'}</option>`).join('');
+    }
+
+    function renderStageFilesBlock(pid, code) {
+      const p = board.get(pid);
+      const sLabel = (PB.STAGE_LABELS && PB.STAGE_LABELS[code]) || code;
+      const curSt = (p && p.stages[code]) ? p.stages[code].status : '';
+      const list = filesForStage(pid, code);
+      return `
+        <div class="stage-panel">
+          <div class="stage-panel-hd">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <b>📂 ${sLabel}</b>
+              <span style="color:var(--muted);font-size:11.5px;">파일 ${list.length}건</span>
+              <select class="tag-sel ${cls(curSt)}" onchange="setStageVal('${pid}','${code}',this.value)" onclick="event.stopPropagation()">
+                ${stageOptionsHtml(curSt)}
+              </select>
+            </div>
+            <div style="display:flex;gap:5px;align-items:center;">
+              <button class="btn btn-primary" style="padding:3px 8px;font-size:11px;" onclick="uploadStageFile('${pid}','${code}')">+ 파일 추가</button>
+              <button class="btn" style="padding:3px 7px;font-size:11px;" onclick="closeStageExpand()">접기 ✕</button>
+            </div>
+          </div>
+          ${list.length ? list.map((f) => `
+            <div class="stage-file-item">
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:700;font-size:12px;word-break:break-all;">📄 ${f.name}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">${f.by} · ${f.date} · 원본: /저장소/${f.pid}/${f.stage}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                <span class="pill ${f.scope === 'SHARED' ? 'c-done' : 'c-err'}" style="cursor:default;">${f.scope === 'SHARED' ? '🟢 공유' : '🔴 사내용'}</span>
+                ${role === 'ADMIN' ? `<button class="btn" style="padding:3px 6px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
+              </div>
+            </div>
+          `).join('') : `<div style="font-size:11.5px;color:var(--muted);padding:4px 2px;">이 공종에 등록된 파일이 없습니다. 위 [+ 파일 추가] 버튼으로 바로 등록해 보세요.</div>`}
+        </div>`;
+    }
+
     function renderGrid(list) {
       const showApp = grps.approval && role === 'ADMIN';
       const showPer = grps.permit && role !== 'TAPPING';
@@ -728,11 +845,11 @@
 
       let h1 = `<tr><th rowspan="2" class="sticky-1">공사명</th><th rowspan="2" class="sticky-2">상태</th>`;
       let h2 = `<tr>`;
-      if (showApp) { h1 += `<th colspan="${APP_COLS.length}">① 품의</th>`; h2 += APP_COLS.map(([,l]) => `<th style="width:44px;">${l}</th>`).join(''); }
-      if (showPer) { h1 += `<th colspan="${PER_COLS.length}">② 인허가</th>`; h2 += PER_COLS.map(([,l]) => `<th style="width:44px;">${l}</th>`).join(''); }
-      if (showDoc) { h1 += `<th colspan="${DOC_COLS.length}">③ 서류</th>`; h2 += DOC_COLS.map(([,l]) => `<th style="width:48px;">${l}</th>`).join(''); }
-      if (showPipe) { h1 += `<th colspan="3">배관 1차</th><th colspan="3">배관 2차</th>`; h2 += `<th style="width:66px;">시작</th><th style="width:66px;">종료</th><th style="width:54px;">구분</th><th style="width:66px;">시작</th><th style="width:66px;">종료</th><th style="width:54px;">구분</th>`; }
-      if (showConn) { h1 += `<th colspan="3">연결 1차</th><th colspan="3">연결 2차</th>`; h2 += `<th style="width:66px;">시작</th><th style="width:66px;">종료</th><th style="width:54px;">구분</th><th style="width:66px;">시작</th><th style="width:66px;">종료</th><th style="width:54px;">구분</th>`; }
+      if (showApp) { h1 += `<th colspan="${APP_COLS.length}">① 품의</th>`; h2 += APP_COLS.map(([,l]) => `<th style="width:62px;">${l}</th>`).join(''); }
+      if (showPer) { h1 += `<th colspan="${PER_COLS.length}">② 인허가</th>`; h2 += PER_COLS.map(([,l]) => `<th style="width:62px;">${l}</th>`).join(''); }
+      if (showDoc) { h1 += `<th colspan="${DOC_COLS.length}">③ 서류</th>`; h2 += DOC_COLS.map(([,l]) => `<th style="width:64px;">${l}</th>`).join(''); }
+      if (showPipe) { h1 += `<th colspan="3">배관 1차</th><th colspan="3">배관 2차</th>`; h2 += `<th style="width:66px;">시작</th><th style="width:66px;">종료</th><th style="width:68px;">구분</th><th style="width:66px;">시작</th><th style="width:66px;">종료</th><th style="width:68px;">구분</th>`; }
+      if (showConn) { h1 += `<th colspan="3">연결 1차</th><th colspan="3">연결 2차</th>`; h2 += `<th style="width:66px;">시작</th><th style="width:66px;">종료</th><th style="width:68px;">구분</th><th style="width:66px;">시작</th><th style="width:66px;">종료</th><th style="width:68px;">구분</th>`; }
       $('sHead').innerHTML = h1 + '</tr>' + h2 + '</tr>';
 
       const span = 2 + (showApp ? APP_COLS.length : 0) + (showPer ? PER_COLS.length : 0) + (showDoc ? DOC_COLS.length : 0) + (showPipe ? 6 : 0) + (showConn ? 6 : 0);
@@ -755,15 +872,22 @@
         const mCnt = memos.filter((m) => m.pid === p.projectId && (role === 'ADMIN' || m.scope === 'SHARED')).length;
         const fCnt = scopedFiles().filter((f) => f.pid === p.projectId).length;
         const cell = (code) => {
-          const txt = p.stages[code] ? p.stages[code].displayText : '';
-          return `<td class="edit ${cls(txt)}" onclick="cycleStage('${p.projectId}','${code}')">${txt}</td>`;
+          const st = p.stages[code] ? p.stages[code].status : '';
+          const sfCnt = filesForStage(p.projectId, code).length;
+          const isOpen = expandedBoardStage && expandedBoardStage.pid === p.projectId && expandedBoardStage.code === code;
+          return `<td class="${cls(st)}" style="padding:0;">
+            <div class="cell-stage-wrap">
+              <select class="cell-sel" onchange="setStageVal('${p.projectId}','${code}',this.value)" title="상태 선택">${stageOptionsHtml(st)}</select>
+              <button class="cell-clip ${sfCnt > 0 ? 'has' : ''} ${isOpen ? 'open' : ''}" onclick="toggleBoardStage('${p.projectId}','${code}')" title="이 공종 파일 펼치기">${sfCnt > 0 ? '📎' + sfCnt : '▾'}</button>
+            </div>
+          </td>`;
         };
         const sched = (kind, r) => {
           const s = p.schedules[`${kind === '배관' ? 'pipe' : 'conn'}_${r}`];
           const wt = s ? s.workType : '';
           return `<td class="edit" ondblclick="editDate('${p.projectId}','${kind}',${r},'start')">${s ? PB.shortDate(s.startDate) : ''}</td>` +
                  `<td class="edit" ondblclick="editDate('${p.projectId}','${kind}',${r},'end')">${s ? PB.shortDate(s.endDate) : ''}</td>` +
-                 `<td class="edit ${cls(wt)}" onclick="cycleWork('${p.projectId}','${kind}',${r})">${wt}</td>`;
+                 `<td class="${cls(wt)}" style="padding:0;"><select class="cell-sel" onchange="setWorkVal('${p.projectId}','${kind}',${r},this.value)">${workOptionsHtml(wt)}</select></td>`;
         };
 
         html += `<tr>
@@ -777,13 +901,20 @@
               </span>
             </div>
           </td>
-          <td class="sticky-2 edit ${cls(p.status)}" onclick="cycleStatus('${p.projectId}')">${p.status}</td>
+          <td class="sticky-2 ${cls(p.status)}" style="padding:0;">
+            <select class="cell-sel" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>
+          </td>
           ${showApp ? APP_COLS.map(([c]) => cell(c)).join('') : ''}
           ${showPer ? PER_COLS.map(([c]) => cell(c)).join('') : ''}
           ${showDoc ? DOC_COLS.map(([c]) => cell(c)).join('') : ''}
           ${showPipe ? sched('배관', 1) + sched('배관', 2) : ''}
           ${showConn ? sched('연결', 1) + sched('연결', 2) : ''}
         </tr>`;
+
+        // 공종 파일 펼침 행 (늘어지는 형태)
+        if (expandedBoardStage && expandedBoardStage.pid === p.projectId) {
+          html += `<tr class="stage-expand-row"><td colspan="${span}">${renderStageFilesBlock(p.projectId, expandedBoardStage.code)}</td></tr>`;
+        }
       });
       $('sBody').innerHTML = html || `<tr><td colspan="${span}" style="padding:24px;color:var(--muted);">조건에 맞는 공사가 없습니다.</td></tr>`;
     }
@@ -795,6 +926,12 @@
         <div class="kpi-box"><small>진행중</small><b style="color:var(--primary)">${sum.inProgress}건</b></div>
         <div class="kpi-box"><small>완료</small><b style="color:var(--ok)">${sum.completed}건</b></div>
       </div>`;
+
+      const quickStages = [
+        ...(role === 'ADMIN' ? [['p_doc', '공문'], ['p_plan', '계획']] : []),
+        ...(role !== 'TAPPING' ? [['l_ok', '허가']] : []),
+        ['d_des', '설계'], ['d_bp', '패스'], ['d_chk', '기검'], ['d_gis', 'GIS'],
+      ];
 
       let lastM = '', lastS = '';
       list.forEach((p) => {
@@ -811,21 +948,34 @@
         const c1 = p.schedules.conn_1;
         const mCnt = memos.filter((m) => m.pid === p.projectId && (role === 'ADMIN' || m.scope === 'SHARED')).length;
         const fCnt = scopedFiles().filter((f) => f.pid === p.projectId).length;
-        const doneDoc = DOC_COLS.filter(([k]) => p.stages[k] && p.stages[k].status === '완료').length;
+        const isExpandedHere = expandedBoardStage && expandedBoardStage.pid === p.projectId;
 
         html += `<div class="app-card">
           <div class="card-top">
             <div class="card-title" onclick="openDrawer('${p.projectId}','edit')">${p.name}</div>
-            <button class="pill ${cls(p.status)}" onclick="cycleStatus('${p.projectId}')">${p.status}</button>
+            <select class="pill-sel ${cls(p.status)}" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>
           </div>
           <div class="card-meta">
             <span>${p.code} · ${p.region} · ${p.costType}</span>
-            <span class="tag">서류 ${doneDoc}/${DOC_COLS.length}</span>
           </div>
+          <!-- 공종 칩: 누르면 바로 아래로 해당 공종 파일이 늘어지며 펼쳐짐 -->
+          <div class="m-stage-bar">
+            ${quickStages.map(([code, lbl]) => {
+              const st = p.stages[code] ? p.stages[code].status : '';
+              const cnt = filesForStage(p.projectId, code).length;
+              const open = isExpandedHere && expandedBoardStage.code === code;
+              return `<button class="m-stage-chip ${cls(st)} ${open ? 'open' : ''}" onclick="toggleBoardStage('${p.projectId}','${code}')">
+                <span>${lbl}${st ? '·' + st : ''}</span>
+                ${cnt > 0 ? `<span style="color:var(--primary);">📎${cnt}</span>` : ''}
+                <span style="font-size:10px;opacity:0.7;">${open ? '▴' : '▾'}</span>
+              </button>`;
+            }).join('')}
+          </div>
+          ${isExpandedHere ? renderStageFilesBlock(p.projectId, expandedBoardStage.code) : ''}
           <div class="card-foot">
-            <div style="display:flex;gap:4px;flex-wrap:wrap;">
-              ${p1 && !p1.isEmpty ? `<span class="tag ${cls(p1.workType)}" onclick="cycleWork('${p.projectId}','배관',1)">배관 ${PB.shortDate(p1.startDate).slice(3)} ${p1.workType}</span>` : ''}
-              ${c1 && !c1.isEmpty ? `<span class="tag ${cls(c1.workType)}" onclick="cycleWork('${p.projectId}','연결',1)">연결 ${PB.shortDate(c1.startDate).slice(3)} ${c1.workType}</span>` : ''}
+            <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+              ${p1 && !p1.isEmpty ? `<span class="tag">배관 ${PB.shortDate(p1.startDate).slice(3)}</span><select class="tag-sel ${cls(p1.workType)}" onchange="setWorkVal('${p.projectId}','배관',1,this.value)">${workOptionsHtml(p1.workType)}</select>` : ''}
+              ${c1 && !c1.isEmpty ? `<span class="tag">연결 ${PB.shortDate(c1.startDate).slice(3)}</span><select class="tag-sel ${cls(c1.workType)}" onchange="setWorkVal('${p.projectId}','연결',1,this.value)">${workOptionsHtml(c1.workType)}</select>` : ''}
             </div>
             <div style="display:flex;gap:4px;flex-shrink:0;">
               <button class="btn" style="padding:4px 7px;" onclick="openDrawer('${p.projectId}','memo')">📝${mCnt}</button>
@@ -835,7 +985,7 @@
           </div>
         </div>`;
       });
-      html += `<div style="height:64px;"></div>`; // FAB spacing
+      html += `<div style="height:64px;"></div>`;
       $('cardView').innerHTML = html;
     }
 
@@ -912,17 +1062,58 @@
       else if (activeNav === 'logs') renderLogs();
     }
 
-    // Actions
+    // Direct Dropdown & Accordion Actions
     window.toggleCol = (k) => { if (collapsed.has(k)) collapsed.delete(k); else collapsed.add(k); renderBoard(); };
     window.moveRow = (id, dir) => { if (dir === 'up') board.moveUp(id); else board.moveDown(id); persist(); renderBoard(); };
-    window.cycleStatus = (id) => { const p = board.get(id); if (!p) return; p.cycleStatus(); persist(); renderAll(); if (drwPid === id) renderDrawer(); toast(`${p.name} → ${p.status}`); };
-    window.cycleStage = (id, code) => { const p = board.get(id); if (!p) return; const ev = p.cycleStage(code); persist(); renderAll(); if (drwPid === id) renderDrawer(); toast(`${ev.fieldLabel} → ${ev.newValue}`); };
-    window.cycleWork = (id, kind, r) => {
+
+    window.setStatusVal = (id, val) => {
+      const p = board.get(id); if (!p) return;
+      p.setStatus(val); persist(); renderAll(); if (drwPid === id) renderDrawer(); toast(`${p.name} → ${val}`);
+    };
+    window.setStageVal = (id, code, val) => {
+      const p = board.get(id); if (!p) return;
+      const ev = p.setStage(code, val); persist(); renderAll(); if (drwPid === id) renderDrawer();
+      if (ev) toast(`${ev.fieldLabel} → ${ev.newValue}`);
+    };
+    window.setWorkVal = (id, kind, r, val) => {
       const p = board.get(id); if (!p) return;
       const cur = p.schedules[`${kind === '배관' ? 'pipe' : 'conn'}_${r}`];
-      const next = PB.WORK_TYPES[(PB.WORK_TYPES.indexOf(cur ? cur.workType : '') + 1) % PB.WORK_TYPES.length];
-      p.setSchedule(kind, r, (cur && cur.startDate) || (next ? '2027-01-15' : ''), (cur && cur.endDate) || (next ? '2027-01-16' : ''), next);
-      persist(); renderAll(); if (drwPid === id) renderDrawer(); toast(`${kind} ${r}차 → ${next || '빈칸'}`);
+      const sd = (cur && cur.startDate) || (val ? '2027-01-15' : '');
+      const ed = (cur && cur.endDate) || (val ? '2027-01-16' : '');
+      p.setSchedule(kind, r, sd, ed, val);
+      persist(); renderAll(); if (drwPid === id) renderDrawer(); toast(`${kind} ${r}차 → ${val || '빈칸'}`);
+    };
+    window.toggleBoardStage = (pid, code) => {
+      if (expandedBoardStage && expandedBoardStage.pid === pid && expandedBoardStage.code === code) {
+        expandedBoardStage = null;
+      } else {
+        expandedBoardStage = { pid, code };
+      }
+      renderBoard();
+    };
+    window.closeStageExpand = () => { expandedBoardStage = null; renderBoard(); };
+    window.toggleDrawerStage = (code) => {
+      expandedDrawerStage = expandedDrawerStage === code ? null : code;
+      renderDrawer();
+    };
+    window.uploadStageFile = (pid, code) => {
+      const sLabel = (PB.STAGE_LABELS && PB.STAGE_LABELS[code]) || code;
+      const n = prompt(`[${sLabel}] 등록할 파일명 (예: 검토서_v1.pdf)`);
+      if (!n || !n.trim()) return;
+      const folder = STAGE_TO_FOLDER[code] || '서류';
+      const defaultScope = folder === '품의' ? 'INTERNAL' : 'SHARED';
+      files.unshift({
+        id: 'F' + Date.now(), pid, stage: folder, stageCode: code,
+        name: n.trim(), scope: defaultScope, by: role === 'CONTRACTOR' ? '협력사' : '담당부서',
+        date: new Date().toISOString().slice(2, 10).replace(/-/g, '.'),
+      });
+      persist(); renderAll(); if (drwPid === pid) renderDrawer(); toast(`"${n.trim()}" 등록 완료`);
+    };
+    window.toggleFileScopeById = (fid) => {
+      const f = files.find((x) => x.id === fid); if (!f) return;
+      f.scope = f.scope === 'SHARED' ? 'INTERNAL' : 'SHARED';
+      persist(); renderAll(); if (drwPid) renderDrawer();
+      toast(`${f.name} → ${f.scope === 'SHARED' ? '🟢 사외공유 가능' : '🔴 사내용'}`);
     };
     window.editDate = (id, kind, r, part) => {
       const p = board.get(id); if (!p) return;
@@ -937,7 +1128,7 @@
 
     // Drawer / Bottom Sheet
     window.openDrawer = (pid, tab = 'edit') => {
-      drwPid = pid; drwTab = tab;
+      drwPid = pid; drwTab = tab; expandedDrawerStage = null;
       $('drwBg').classList.remove('hidden');
       $('drawer').classList.remove('closed');
       renderDrawer();
@@ -957,40 +1148,71 @@
       document.querySelectorAll('.dtab').forEach((b) => b.classList.toggle('active', b.dataset.t === drwTab));
 
       if (drwTab === 'edit') {
-        const makeGrp = (title, cols) => `<div class="box"><div style="font-weight:700;margin-bottom:6px;">${title}</div><div class="stage-grid">${cols.map(([c, l]) => {
-          const txt = p.stages[c] ? p.stages[c].displayText : '';
-          return `<button class="stage-btn ${cls(txt)}" onclick="cycleStage('${p.projectId}','${c}')"><small>${l}</small>${txt || '-'}</button>`;
-        }).join('')}</div></div>`;
+        const makeAccordionGrp = (title, cols) => `
+          <div class="box" style="display:flex;flex-direction:column;gap:6px;">
+            <div style="font-weight:700;">${title} <span style="font-weight:500;color:var(--muted);font-size:11px;">(공종 누르면 파일 펼쳐짐)</span></div>
+            ${cols.map(([c, l]) => {
+              const st = p.stages[c] ? p.stages[c].status : '';
+              const fs = filesForStage(p.projectId, c);
+              const open = expandedDrawerStage === c;
+              return `
+                <div class="acc-stage-row">
+                  <div class="acc-stage-hd" onclick="toggleDrawerStage('${c}')">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <span style="font-weight:700;">${open ? '▾' : '▸'} ${l}</span>
+                      <span style="font-size:11px;color:${fs.length ? 'var(--primary)' : 'var(--muted)'};font-weight:600;">📎 ${fs.length}건</span>
+                    </div>
+                    <select class="tag-sel ${cls(st)}" onclick="event.stopPropagation()" onchange="setStageVal('${p.projectId}','${c}',this.value)">
+                      ${stageOptionsHtml(st)}
+                    </select>
+                  </div>
+                  ${open ? `
+                    <div class="acc-stage-body">
+                      ${fs.length ? fs.map((f) => `
+                        <div class="stage-file-item">
+                          <div style="min-width:0;flex:1;">
+                            <div style="font-weight:700;font-size:11.5px;word-break:break-all;">📄 ${f.name}</div>
+                            <div style="font-size:10.5px;color:var(--muted);">${f.by} · ${f.date} · ${f.scope === 'SHARED' ? '🟢 공유' : '🔴 사내용'}</div>
+                          </div>
+                          ${role === 'ADMIN' ? `<button class="btn" style="padding:2px 6px;font-size:10.5px;" onclick="toggleFileScopeById('${f.id}')">구분</button>` : ''}
+                        </div>
+                      `).join('') : `<div style="font-size:11px;color:var(--muted);">첨부된 파일이 없습니다.</div>`}
+                      <button class="btn btn-primary" style="width:100%;padding:6px;font-size:11.5px;" onclick="uploadStageFile('${p.projectId}','${c}')">+ ${l} 파일 추가</button>
+                    </div>` : ''}
+                </div>`;
+            }).join('')}
+          </div>`;
+
         const p1 = p.schedules.pipe_1 || { startDate: '', endDate: '', workType: '' };
         const c1 = p.schedules.conn_1 || { startDate: '', endDate: '', workType: '' };
 
         $('drwBody').innerHTML = `
           <div class="box" style="display:flex;justify-content:space-between;align-items:center;">
             <b>진행상태</b>
-            <button class="pill ${cls(p.status)}" onclick="cycleStatus('${p.projectId}')">${p.status} (터치해 변경)</button>
+            <select class="pill-sel ${cls(p.status)}" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>
           </div>
           <div class="box" style="display:flex;flex-direction:column;gap:8px;">
             <b>④ 공사 일정</b>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
               <span>배관 1차</span>
-              <div style="display:flex;gap:4px;">
+              <div style="display:flex;gap:4px;align-items:center;">
                 <button class="btn" onclick="editDate('${p.projectId}','배관',1,'start')">${PB.shortDate(p1.startDate)||'시작'}</button>
                 <button class="btn" onclick="editDate('${p.projectId}','배관',1,'end')">${PB.shortDate(p1.endDate)||'종료'}</button>
-                <button class="btn ${cls(p1.workType)}" onclick="cycleWork('${p.projectId}','배관',1)">${p1.workType||'구분'}</button>
+                <select class="tag-sel ${cls(p1.workType)}" onchange="setWorkVal('${p.projectId}','배관',1,this.value)">${workOptionsHtml(p1.workType)}</select>
               </div>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
               <span>연결 1차</span>
-              <div style="display:flex;gap:4px;">
+              <div style="display:flex;gap:4px;align-items:center;">
                 <button class="btn" onclick="editDate('${p.projectId}','연결',1,'start')">${PB.shortDate(c1.startDate)||'시작'}</button>
                 <button class="btn" onclick="editDate('${p.projectId}','연결',1,'end')">${PB.shortDate(c1.endDate)||'종료'}</button>
-                <button class="btn ${cls(c1.workType)}" onclick="cycleWork('${p.projectId}','연결',1)">${c1.workType||'구분'}</button>
+                <select class="tag-sel ${cls(c1.workType)}" onchange="setWorkVal('${p.projectId}','연결',1,this.value)">${workOptionsHtml(c1.workType)}</select>
               </div>
             </div>
           </div>
-          ${role === 'ADMIN' ? makeGrp('① 품의', APP_COLS) : ''}
-          ${role !== 'TAPPING' ? makeGrp('② 인허가', PER_COLS) : ''}
-          ${makeGrp('③ 서류', DOC_COLS)}`;
+          ${role === 'ADMIN' ? makeAccordionGrp('① 품의', APP_COLS) : ''}
+          ${role !== 'TAPPING' ? makeAccordionGrp('② 인허가', PER_COLS) : ''}
+          ${makeAccordionGrp('③ 서류', DOC_COLS)}`;
       } else if (drwTab === 'memo') {
         const ms = memos.filter((m) => m.pid === p.projectId && (role === 'ADMIN' || m.scope === 'SHARED'));
         $('drwBody').innerHTML = `
@@ -1009,7 +1231,7 @@
     }
 
     window.addMemo = (pid) => { const t = $('dMemo').value.trim(); if (!t) return; memos.unshift({ pid, scope: role === 'ADMIN' ? 'INTERNAL' : 'SHARED', author: role === 'CONTRACTOR' ? '협력사' : '담당부서', text: t, at: nowStr() }); persist(); renderAll(); renderDrawer(); toast('메모 저장됨'); };
-    window.quickUpload = (pid) => { const n = prompt('파일명 입력 (예: 시공사진.jpg)'); if (!n) return; files.unshift({ id: 'F' + Date.now(), pid, stage: '안전', name: n, scope: 'SHARED', by: '담당부서', date: '26.12.31' }); persist(); renderAll(); renderDrawer(); toast('파일 등록됨'); };
+    window.quickUpload = (pid) => { const n = prompt('파일명 입력 (예: 시공사진.jpg)'); if (!n) return; files.unshift({ id: 'F' + Date.now(), pid, stage: '안전', stageCode: 'd_chk', name: n, scope: 'SHARED', by: '담당부서', date: '27.01.01' }); persist(); renderAll(); renderDrawer(); toast('파일 등록됨'); };
     window.quickUploadAny = () => { const p = scopedBoard().all()[0]; if (p) quickUpload(p.projectId); };
     window.simLog = (ok, item, dir, reason) => { logs.unshift({ at: nowStr(), dir, pid: 'P1', pname: '샘플 A구역 본관 이설공사', item, ok, reason }); persist(); renderLogs(); toast(ok ? '🟢 자동 통과' : '🔴 자동 차단'); };
 

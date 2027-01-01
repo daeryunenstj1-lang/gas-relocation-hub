@@ -1,8 +1,8 @@
 {
   "id": "/gas-relocation-hub/",
-  "name": "이설공사 공정관리 허브",
-  "short_name": "이설공정",
-  "description": "도시가스 이설공사 공정관리 · 일정 · 2차원 문서함 · 자동 기록 앱 (샘플 데모)",
+  "name": "공사통합관리",
+  "short_name": "공사통합관리",
+  "description": "도시가스 이설공사 공사통합관리 · 일정 캘린더 · 2차원 문서함 앱 (샘플 데모)",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

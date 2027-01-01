@@ -608,7 +608,7 @@
         <aside class="gcal-drawer">
           <div class="gcal-drw-logo">
             <span class="gcal-today-box" style="border-color:#1a73e8;color:#1a73e8;">${Number(this.todayIso.slice(8))}</span>
-            <span>이설공사 캘린더</span>
+            <span>공사통합관리 캘린더</span>
           </div>
           <div style="padding-top:6px;">
             ${navViews.map(([id, ico, lbl]) => `
@@ -641,6 +641,7 @@
         : `${formatDateKo(ev.startDate)} ~ ${formatDateKo(ev.endDate)}`;
       const timeTxt = ev.allDay ? '종일' : `${ev.startTime} ~ ${ev.endTime}`;
       const canEdit = this.getRole() === 'ADMIN' || ev.source === 'custom';
+      const workTypes = global.ProjectBlock.WORK_TYPES.filter(Boolean);
 
       return `
         <div class="gcal-modal-bg" id="gcalDetBg">
@@ -668,7 +669,7 @@
               ${ev.memo ? `<div style="display:flex;align-items:flex-start;gap:12px;color:#3c4043;"><span style="width:16px;text-align:center;">📝</span><span style="line-height:1.5;word-break:keep-all;">${ev.memo}</span></div>` : ''}
             </div>
             <div class="gcal-m-ft">
-              ${ev.source === 'project' ? `<button class="btn" id="gcalDetCycle" style="color:#1a73e8;border-color:#d2e3fc;background:#e8f0fe;">구분 전환 (${ev.workType || '예정'})</button>` : ''}
+              ${ev.source === 'project' ? `<select id="gcalDetWorkSel" style="padding:5px 8px;border-radius:8px;border:1px solid #d2e3fc;background:#e8f0fe;color:#1a73e8;font-weight:700;font-size:12px;">${workTypes.map((wt) => `<option value="${wt}" ${ev.workType === wt ? 'selected' : ''}>${wt}</option>`).join('')}</select>` : ''}
               ${ev.projectId ? `<button class="btn btn-primary" id="gcalDetGoProj">공사 상세 열기 →</button>` : ''}
             </div>
           </div>
@@ -904,13 +905,12 @@
           this.toast('일정이 삭제되었습니다.');
         };
       }
-      if (byId('gcalDetCycle')) {
-        byId('gcalDetCycle').onclick = () => {
+      if (byId('gcalDetWorkSel')) {
+        byId('gcalDetWorkSel').onchange = (e) => {
           const ev = this.detailEvent;
           const p = this.getBoard().get(ev.projectId);
           if (!p) return;
-          const list = global.ProjectBlock.WORK_TYPES.filter(Boolean);
-          const next = list[(list.indexOf(ev.workType) + 1) % list.length];
+          const next = e.target.value;
           p.setSchedule(ev.kind, ev.roundNo, ev.startDate, ev.endDate, next);
           this.onMutate();
           this.detailEvent = this._getEvents().find((x) => x.id === ev.id) || null;

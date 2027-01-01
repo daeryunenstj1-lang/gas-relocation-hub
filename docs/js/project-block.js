@@ -172,19 +172,33 @@
       return ev;
     }
 
-    cycleStatus(actor = '안전지원팀') {
+    setStatus(newStatus, actor = '안전지원팀') {
+      if (!PROJECT_STATUSES.includes(newStatus)) return null;
       const old = this.status;
-      const cycle = ['접수', '공사계획', '공사준비', '공사진행', '공사완료'];
-      this.status = cycle[(cycle.indexOf(old) + 1) % cycle.length];
+      if (old === newStatus) return null;
+      this.status = newStatus;
       return this._emit('status', '진행상태', old, this.status, actor);
+    }
+
+    setStage(fieldKey, newStatus, actor = '안전지원팀') {
+      if (!STAGE_STATUSES.includes(newStatus)) return null;
+      const cell = this.stages[fieldKey] || new StageCell(fieldKey, '', 0);
+      const old = cell.status;
+      if (old === newStatus) return null;
+      cell.status = newStatus;
+      this.stages[fieldKey] = cell;
+      return this._emit(fieldKey, STAGE_LABELS[fieldKey] || fieldKey, old, newStatus, actor);
+    }
+
+    cycleStatus(actor = '안전지원팀') {
+      const cycle = ['접수', '공사계획', '공사준비', '공사진행', '공사완료'];
+      return this.setStatus(cycle[(cycle.indexOf(this.status) + 1) % cycle.length], actor);
     }
 
     cycleStage(fieldKey, actor = '안전지원팀') {
       const cell = this.stages[fieldKey] || new StageCell(fieldKey, '', 0);
-      const old = cell.status;
-      const next = cell.cycleNext();
-      this.stages[fieldKey] = cell;
-      return this._emit(fieldKey, STAGE_LABELS[fieldKey] || fieldKey, old, next, actor);
+      const next = STAGE_STATUSES[(STAGE_STATUSES.indexOf(cell.status) + 1) % STAGE_STATUSES.length];
+      return this.setStage(fieldKey, next, actor);
     }
 
     setSchedule(kind, roundNo, startDate, endDate, workType, actor = '안전지원팀') {
@@ -417,12 +431,14 @@
     ];
 
     const files = [
-      { id: 'F1', pid: 'P1', stage: '품의', name: '내부_품의서_금액포함.pdf', scope: 'INTERNAL', by: '담당부서', date: '26.12.02' },
-      { id: 'F2', pid: 'P1', stage: '설계', name: 'A구역_본관_시공도면_확정.pdf', scope: 'SHARED', by: '설계협력사', date: '26.12.05' },
-      { id: 'F3', pid: 'P1', stage: '안전', name: '위험작업신청서_1차.pdf', scope: 'SHARED', by: '협력사(가상)', date: '26.12.20' },
-      { id: 'F4', pid: 'P2', stage: '설계', name: '공급관_내부검토메모.xlsx', scope: 'INTERNAL', by: '담당부서', date: '26.12.11' },
-      { id: 'F5', pid: 'P4', stage: '인허가', name: '도로굴착허가서_B도로.pdf', scope: 'SHARED', by: '인허가담당', date: '26.12.14' },
-      { id: 'F6', pid: 'P5', stage: '준공', name: 'B도로_철거_준공도.dwg', scope: 'SHARED', by: '협력사(가상)', date: '26.11.18' },
+      { id: 'F1', pid: 'P1', stage: '품의', stageCode: 'p_doc', name: '내부_품의서_금액포함.pdf', scope: 'INTERNAL', by: '담당부서', date: '26.12.02' },
+      { id: 'F2', pid: 'P1', stage: '설계', stageCode: 'd_des', name: 'A구역_본관_시공도면_확정.pdf', scope: 'SHARED', by: '설계협력사', date: '26.12.05' },
+      { id: 'F2B', pid: 'P1', stage: '설계', stageCode: 'd_des', name: 'A구역_본관_설계내역서_v2.xlsx', scope: 'INTERNAL', by: '담당부서', date: '26.12.06' },
+      { id: 'F2C', pid: 'P1', stage: '설계', stageCode: 'd_bp', name: '바이패스_기술검토서.pdf', scope: 'SHARED', by: '기술기획팀', date: '26.12.07' },
+      { id: 'F3', pid: 'P1', stage: '안전', stageCode: 'd_chk', name: '위험작업신청서_1차.pdf', scope: 'SHARED', by: '협력사(가상)', date: '26.12.20' },
+      { id: 'F4', pid: 'P2', stage: '설계', stageCode: 'd_des', name: '공급관_내부검토메모.xlsx', scope: 'INTERNAL', by: '담당부서', date: '26.12.11' },
+      { id: 'F5', pid: 'P4', stage: '인허가', stageCode: 'l_ok', name: '도로굴착허가서_B도로.pdf', scope: 'SHARED', by: '인허가담당', date: '26.12.14' },
+      { id: 'F6', pid: 'P5', stage: '준공', stageCode: 'd_gis', name: 'B도로_철거_준공도.dwg', scope: 'SHARED', by: '협력사(가상)', date: '26.11.18' },
     ];
 
     const memos = [
@@ -445,6 +461,7 @@
     STAGE_STATUSES,
     WORK_TYPES,
     DEFAULT_STAGES,
+    STAGE_LABELS,
     normalizeDate,
     shortDate,
     StageCell,
