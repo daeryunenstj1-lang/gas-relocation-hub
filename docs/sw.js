@@ -1,13 +1,15 @@
-const CACHE_NAME = 'gas-relocation-app-v8';
+const CACHE_NAME = 'gas-relocation-app-v9';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './js/glass-dock-kit.js',
   './js/project-block.js',
   './js/calendar-block.js',
   './js/calendar-ui.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/bg-glass.webp',
 ];
 
 self.addEventListener('install', (event) => {

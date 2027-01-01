@@ -3,53 +3,97 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="theme-color" content="#070b14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="공사통합관리" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
   <title>공사통합관리</title>
   <style>
+    /* ============================================================================
+     * My Glass App OS — Single-Layer Glassmorphism + 8/16/24px + Hybrid Floating Dock
+     * ============================================================================ */
     :root {
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --content: #f8fafc;
-      --border: #d8e1ec;
-      --grid: #e2e8f0;
-      --fg: #0f172a;
-      --muted: #64748b;
-      --primary: #2563eb;
-      --primary-soft: #eff6ff;
-      --primary-fg: #ffffff;
-      --ok: #059669;
-      --ok-soft: #ecfdf5;
-      --warn: #d97706;
-      --warn-soft: #fffbeb;
-      --err: #dc2626;
-      --err-soft: #fef2f2;
-      --col1-w: 225px;
-      --col2-w: 66px;
-      --row-h: 29px;
-      --dock-h: 58px;
+      --sp-8: 8px;
+      --sp-16: 16px;
+      --sp-24: 24px;
+      --glass-bg: rgba(10, 15, 28, 0.56);
+      --glass-bg-overlay: rgba(10, 15, 28, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-divider: rgba(255, 255, 255, 0.09);
+      --text: #f5f5f7;
+      --muted: #a3b0c2;
+      --accent: #34d399;
+      --accent-soft: rgba(16, 185, 129, 0.22);
+      --accent-border: rgba(52, 211, 153, 0.58);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.18);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.18);
+      --info: #38bdf8;
+      --info-soft: rgba(56, 189, 248, 0.18);
+      --col1-w: 220px;
+      --col2-w: 68px;
+      --row-h: 31px;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
+
+    /* 0층: 고정 다크 사진 배경 (iOS Safari fixed-bg 호환) */
+    html {
+      background: #070b14;
+      height: 100%;
+    }
+    body {
       margin: 0; padding: 0; height: 100%;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
-      background: var(--bg); color: var(--fg); font-size: 13px;
-      overflow: hidden; overscroll-behavior: none;
+      background: transparent;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+        "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-color: #070b14;
+      background-image:
+        linear-gradient(180deg, rgba(6, 10, 20, 0.34) 0%, rgba(7, 11, 22, 0.46) 55%, rgba(5, 9, 18, 0.68) 100%),
+        url("./icons/bg-glass.webp");
+      background-size: cover;
+      background-position: center 42%;
+      background-repeat: no-repeat;
+      transform: translateZ(0);
     }
 
-    /* ==================== Strict Orientation-Locked Stage ==================== */
+    /* SF Symbols 스타일 단색 라인 아이콘 */
+    .sf-ico {
+      display: inline-block;
+      width: 1.05em;
+      height: 1.05em;
+      vertical-align: -0.17em;
+      flex: none;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* ==================== Strict 3-Layer Orientation-Locked Stage ==================== */
     .app-stage {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: var(--bg);
+      background: transparent;
     }
     html.force-rot-ccw .app-stage,
     html.force-rot-cw .app-stage {
@@ -60,347 +104,364 @@
       height: var(--stage-h, 100dvw);
       transform-origin: center center;
     }
-    html.force-rot-ccw .app-stage {
-      transform: translate(-50%, -50%) rotate(-90deg);
-    }
-    html.force-rot-cw .app-stage {
-      transform: translate(-50%, -50%) rotate(90deg);
-    }
+    html.force-rot-ccw .app-stage { transform: translate(-50%, -50%) rotate(-90deg); }
+    html.force-rot-cw .app-stage  { transform: translate(-50%, -50%) rotate(90deg); }
 
-    /* ==================== Native App Shell ==================== */
     .shell {
       display: flex;
+      flex-direction: column;
       height: 100%;
       width: 100%;
       padding-left: env(safe-area-inset-left);
       padding-right: env(safe-area-inset-right);
     }
 
-    /* Main Column (100% full width — no clunky side rail) */
-    .main-col {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      position: relative;
-    }
-
-    /* Native App Header */
-    .app-header {
+    /* ==================== 상단 고정 글래스 헤더 ==================== */
+    .sticky-shell {
       flex-shrink: 0;
-      background: var(--card);
-      border-bottom: 1px solid var(--border);
-      padding: calc(7px + env(safe-area-inset-top)) 12px 7px;
+      z-index: 40;
+      background: rgba(8, 13, 24, 0.52);
+      backdrop-filter: saturate(175%) blur(22px);
+      -webkit-backdrop-filter: saturate(175%) blur(22px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+      padding: calc(8px + env(safe-area-inset-top)) var(--sp-16) 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: var(--sp-8);
       user-select: none;
     }
-    .hd-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .hd-left { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; }
     .hd-logo {
-      width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
-      background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
-      color: #fff; font-weight: 800; font-size: 11px;
+      width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.48);
+      color: var(--accent);
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 2px 6px rgba(37,99,235,0.28);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
     }
-    .hd-title { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hd-logo .sf-ico { width: 15px; height: 15px; }
+    .hd-title {
+      font-size: 15px; font-weight: 700; letter-spacing: -0.02em;
+      color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ver-pill {
+      font-size: 10.5px; font-weight: 700; color: var(--accent);
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.34);
+      flex-shrink: 0;
+    }
+
+    /* PC 상단 1줄 탭바 (mode-desktop에서만 노출) */
+    .desktop-top-tabs {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .desktop-top-tabs::-webkit-scrollbar { display: none; }
+    html.mode-desktop .desktop-top-tabs { display: flex; }
+    .top-tab-btn {
+      border: none;
+      background: transparent;
+      border-radius: 999px;
+      padding: 6px 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .top-tab-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+    .top-tab-btn.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.38);
+    }
+
     .hd-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-    .seg { display: inline-flex; padding: 2px; border-radius: 8px; border: 1px solid var(--border); background: var(--content); flex-shrink: 0; }
-    .seg button { border: none; background: transparent; padding: 4px 8px; border-radius: 6px; font-family: inherit; font-size: 11.5px; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
-    .seg button.active { background: var(--primary); color: var(--primary-fg); box-shadow: 0 1px 2px rgba(37,99,235,0.25); }
-
+    /* 공통 인터랙티브 컨트롤 */
     button, select, input, textarea {
-      font-family: inherit; font-size: 12px; color: var(--fg);
-      border: 1px solid var(--border); border-radius: 8px; background: var(--content);
+      font-family: inherit; font-size: 12px; color: var(--text);
+      border: 1px solid var(--glass-border); border-radius: 10px;
+      background: rgba(255, 255, 255, 0.07);
     }
-    .btn { padding: 5px 9px; cursor: pointer; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
-    .btn:active { transform: scale(0.97); }
-    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
-    .btn-install { background: var(--primary-soft); color: var(--primary); border-color: #bfdbfe; padding: 4px 8px; font-size: 11.5px; }
-    .chip { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-    .chip.on { background: var(--primary-soft); border-color: #93c5fd; color: var(--primary); }
-    .inp { padding: 6px 9px; background: var(--content); }
+    select option { background: #0f172a; color: var(--text); }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+
+    .seg {
+      display: inline-flex; padding: 2px; border-radius: 10px;
+      border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.05);
+      flex-shrink: 0;
+    }
+    .seg button {
+      border: none; background: transparent; padding: 4px 8px; border-radius: 8px;
+      font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap;
+      transition: background 0.14s, color 0.14s;
+    }
+    .seg button.active {
+      background: var(--accent-soft); color: var(--accent); font-weight: 700;
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.42);
+    }
+
+    .btn-glass {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 6px 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.14s, border-color 0.14s, transform 0.08s;
+    }
+    .btn-glass:hover { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.24); }
+    .btn-glass:active { transform: scale(0.96); }
+    .btn-glass.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: #a7f3d0;
+    }
+    .btn-glass.is-warn {
+      background: var(--warn-soft);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: var(--warn);
+    }
+    .btn-glass.is-danger {
+      background: var(--danger-soft);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+    }
+
+    .chip {
+      padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.05);
+      color: var(--muted); font-size: 11.5px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+    }
+    .chip.on {
+      background: var(--accent-soft); border-color: rgba(52, 211, 153, 0.48); color: var(--accent);
+    }
+    .inp { padding: 6px 10px; background: rgba(255, 255, 255, 0.07); color: var(--text); outline: none; }
+    .inp:focus { border-color: var(--accent); }
     .hidden { display: none !important; }
 
-    .role-banner { flex-shrink: 0; padding: 5px 12px; font-size: 11.5px; font-weight: 600; border-bottom: 1px solid var(--border); }
-    .role-banner.tapping { background: var(--primary-soft); color: var(--primary); }
-    .role-banner.contractor { background: var(--ok-soft); color: var(--ok); }
+    .role-banner {
+      flex-shrink: 0; padding: 6px var(--sp-16); font-size: 11.5px; font-weight: 600;
+      border-bottom: 1px solid var(--glass-divider);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .role-banner.tapping { background: var(--info-soft); color: #7dd3fc; }
+    .role-banner.contractor { background: var(--accent-soft); color: #a7f3d0; }
+
+    /* ==================== 1층: 단일 반투명 글래스 메인 워크스페이스 (딱 1겹만!) ==================== */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: var(--sp-16);
+      overflow: hidden;
+    }
+    html.mode-portrait .workspace { padding: var(--sp-8); }
+    html.mode-landscape-compact .workspace { padding: var(--sp-8); }
+
+    .panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--glass-bg);
+      backdrop-filter: saturate(165%) blur(20px);
+      -webkit-backdrop-filter: saturate(165%) blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      overflow: hidden;
+    }
+
+    /* 중첩 패널 절대 금지 가드 */
+    .panel .panel {
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border: none !important;
+      border-top: 1px solid var(--glass-divider) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
 
     /* Sub-toolbar (Filter Bar) */
     .filter-bar {
       flex-shrink: 0;
-      background: var(--card);
-      border-bottom: 1px solid var(--grid);
-      padding: 6px 10px;
+      background: rgba(10, 15, 28, 0.24);
+      border-bottom: 1px solid var(--glass-divider);
+      padding: var(--sp-8) var(--sp-16);
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--sp-8);
       overflow-x: auto;
       scrollbar-width: none;
     }
     .filter-bar::-webkit-scrollbar { display: none; }
 
-    /* ==================== Views ==================== */
     .view-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
     .scroll-body {
       flex: 1; overflow-y: auto;
-      padding: 10px 10px calc(92px + env(safe-area-inset-bottom));
-      display: flex; flex-direction: column; gap: 8px;
+      padding: 0 var(--sp-16) calc(96px + env(safe-area-inset-bottom));
+      display: flex; flex-direction: column;
       -webkit-overflow-scrolling: touch;
     }
+    html.mode-desktop .scroll-body { padding-bottom: var(--sp-24); }
 
-    /* Spreadsheet Grid */
+    /* ==================== 엑셀 공정표 (단일 글래스 위 고대비 표) ==================== */
     .grid-wrap {
-      flex: 1; overflow: auto; background: var(--card);
-      padding-bottom: calc(88px + env(safe-area-inset-bottom));
+      flex: 1; overflow: auto; background: transparent;
+      padding-bottom: calc(92px + env(safe-area-inset-bottom));
       -webkit-overflow-scrolling: touch;
     }
-    table.sheet { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: max-content; min-width: 100%; font-size: 12px; }
+    html.mode-desktop .grid-wrap { padding-bottom: var(--sp-24); }
+    table.sheet {
+      border-collapse: separate; border-spacing: 0; table-layout: fixed;
+      width: max-content; min-width: 100%; font-size: 12px; color: var(--text);
+    }
     table.sheet th, table.sheet td {
-      border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid);
-      height: var(--row-h); padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+      border-right: 1px solid var(--glass-divider);
+      border-bottom: 1px solid var(--glass-divider);
+      height: var(--row-h); padding: 0 5px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
     }
-    table.sheet thead th { position: sticky; z-index: 20; background: var(--content); color: var(--muted); font-weight: 700; }
-    table.sheet thead tr:nth-child(1) th { top: 0; height: 23px; }
-    table.sheet thead tr:nth-child(2) th { top: 23px; height: 23px; }
-    .sticky-1 { position: sticky; left: 0; z-index: 15; background: var(--card); text-align: left !important; width: var(--col1-w); }
-    table.sheet thead .sticky-1 { z-index: 30; background: var(--content); }
-    .sticky-2 { position: sticky; left: var(--col1-w); z-index: 15; background: var(--card); width: var(--col2-w); box-shadow: 2px 0 0 0 var(--border); }
-    table.sheet thead .sticky-2 { z-index: 30; background: var(--content); }
-    tr.major td { background: #e8eef7 !important; font-weight: 700; text-align: left !important; height: 26px; cursor: pointer; }
-    tr.minor td { background: #f4f7fb !important; font-weight: 600; color: var(--muted); text-align: left !important; height: 24px; cursor: pointer; }
-    .edit:hover { outline: 2px solid var(--primary); outline-offset: -2px; cursor: pointer; }
-    .stage-cell-active { outline: 2px solid var(--primary) !important; outline-offset: -2px; }
-
-    .c-done { background: var(--ok-soft) !important; color: var(--ok) !important; font-weight: 700; }
-    .c-prog { background: var(--primary-soft) !important; color: var(--primary) !important; font-weight: 700; }
-    .c-req  { background: var(--warn-soft) !important; color: var(--warn) !important; font-weight: 700; }
-    .c-err  { background: var(--err-soft) !important; color: var(--err) !important; font-weight: 700; }
-
-    .name-row { display: flex; align-items: center; justify-content: space-between; gap: 3px; height: 100%; }
-    .name-txt { overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-weight: 600; }
-    .name-txt:hover { color: var(--primary); }
-    .mini-btns { display: flex; gap: 1px; flex-shrink: 0; }
-    .mini-btns button { border: none; background: transparent; padding: 1px 3px; font-size: 11px; color: var(--muted); cursor: pointer; border-radius: 4px; }
-
-    /* Mobile App Cards (전버젼의 간결·직관 카드 유지) */
-    .kpi-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    .kpi-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; text-align: center; }
-    .kpi-box small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
-    .kpi-box b { font-size: 16px; font-variant-numeric: tabular-nums; }
-
-    .m-major { padding: 6px 10px; border-radius: 8px; background: #e2e8f0; font-weight: 700; font-size: 12px; display: flex; justify-content: space-between; cursor: pointer; }
-    .m-minor { padding: 2px 8px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
-    .app-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px 12px; display: flex; flex-direction: column; gap: 7px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    table.sheet thead th {
+      position: sticky; z-index: 20;
+      background: rgba(10, 15, 28, 0.88);
+      color: var(--muted); font-weight: 700;
     }
-    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .card-title { font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; cursor: pointer; }
-    .pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); background: var(--content); cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-    .card-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; font-size: 11.5px; color: var(--muted); }
-    .tag { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 7px; border: 1px solid var(--grid); background: var(--content); font-size: 11px; font-weight: 600; color: var(--fg); }
-    .tag-btn { cursor: pointer; transition: background 0.12s, border-color 0.12s; }
-    .tag-btn.open { background: var(--primary-soft); border-color: #93c5fd; color: var(--primary); }
-    .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid var(--grid); }
-
-    /* ==================== Naver-Style Floating Glass Tab Bar ==================== */
-    .floating-dock {
-      position: fixed;
-      left: 50%;
-      bottom: calc(14px + env(safe-area-inset-bottom));
-      transform: translateX(-50%) scale(1);
-      z-index: 35;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 6px 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.72);
-      backdrop-filter: blur(22px) saturate(190%);
-      -webkit-backdrop-filter: blur(22px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      box-shadow:
-        0 10px 28px rgba(15, 23, 42, 0.14),
-        0 2px 6px rgba(15, 23, 42, 0.07),
-        inset 0 1px 0 rgba(255, 255, 255, 0.92);
-      max-width: calc(100% - 24px);
-      user-select: none;
-      transition:
-        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        padding 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-        background 0.25s ease,
-        opacity 0.25s ease,
-        box-shadow 0.25s ease;
+    table.sheet thead tr:nth-child(1) th { top: 0; height: 24px; }
+    table.sheet thead tr:nth-child(2) th { top: 24px; height: 24px; }
+    .sticky-1 {
+      position: sticky; left: 0; z-index: 15;
+      background: rgba(10, 15, 28, 0.86);
+      text-align: left !important; width: var(--col1-w);
     }
-    .floating-dock .nav-btn {
-      border: none;
+    table.sheet thead .sticky-1 { z-index: 30; background: rgba(10, 15, 28, 0.94); }
+    .sticky-2 {
+      position: sticky; left: var(--col1-w); z-index: 15;
+      background: rgba(10, 15, 28, 0.86);
+      width: var(--col2-w); box-shadow: 2px 0 0 0 rgba(255, 255, 255, 0.12);
+    }
+    table.sheet thead .sticky-2 { z-index: 30; background: rgba(10, 15, 28, 0.94); }
+    tr.major td {
+      background: rgba(52, 211, 153, 0.11) !important;
+      color: #a7f3d0; font-weight: 700; text-align: left !important; height: 28px; cursor: pointer;
+    }
+    tr.minor td {
+      background: rgba(255, 255, 255, 0.04) !important;
+      color: var(--muted); font-weight: 600; text-align: left !important; height: 25px; cursor: pointer;
+    }
+    .edit:hover { outline: 1.5px solid var(--accent); outline-offset: -1.5px; cursor: pointer; }
+    .stage-cell-active { outline: 2px solid var(--accent) !important; outline-offset: -2px; }
+
+    /* 상태 컬러 (에메랄드 주 강조 + 최소 상태색) */
+    .c-done { background: rgba(16, 185, 129, 0.22) !important; color: #6ee7b7 !important; font-weight: 700; }
+    .c-prog { background: rgba(56, 189, 248, 0.18) !important; color: #7dd3fc !important; font-weight: 700; }
+    .c-req  { background: rgba(251, 191, 36, 0.18) !important; color: #fcd34d !important; font-weight: 700; }
+    .c-err  { background: rgba(248, 113, 113, 0.20) !important; color: #fca5a5 !important; font-weight: 700; }
+
+    .name-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 100%; }
+    .name-txt { overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-weight: 600; color: var(--text); }
+    .name-txt:hover { color: var(--accent); }
+    .mini-btns { display: flex; gap: 2px; flex-shrink: 0; }
+    .mini-btns button {
+      border: none; background: transparent; padding: 2px 4px; font-size: 11px;
+      color: var(--muted); cursor: pointer; border-radius: 5px;
+      display: inline-flex; align-items: center; gap: 2px;
+    }
+    .mini-btns button:hover { background: rgba(255, 255, 255, 0.10); color: var(--text); }
+
+    /* ==================== 평탄화된 리스트 행 (중첩 박스 제거!) ==================== */
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-bottom: 1px solid var(--glass-divider);
+      padding: 12px 0;
+      margin-bottom: var(--sp-8);
+    }
+    .kpi-box { text-align: center; border-right: 1px solid var(--glass-divider); padding: 2px 6px; }
+    .kpi-box:last-child { border-right: none; }
+    .kpi-box small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+    .kpi-box b { font-size: 17px; font-variant-numeric: tabular-nums; color: var(--text); }
+
+    .sec-major {
+      padding: 10px 0 6px;
+      margin-top: var(--sp-16);
+      border-bottom: 1px solid rgba(52, 211, 153, 0.25);
+      color: #a7f3d0; font-weight: 700; font-size: 12.5px;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+    }
+    .sec-minor {
+      padding: 8px 0 4px;
+      font-size: 11.5px; font-weight: 600; color: var(--muted);
+    }
+
+    /* 리스트 아이템: 투명 배경 + 얇은 가로 구분선만 (중첩 박스 0개) */
+    .list-row {
       background: transparent;
-      border-radius: 999px;
-      padding: 6px 13px;
-      min-width: 56px;
+      border: none;
+      border-bottom: 1px solid var(--glass-divider);
+      padding: 14px 0;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      cursor: pointer;
-      color: #475569;
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 700;
-      transition:
-        background 0.16s ease,
-        color 0.16s ease,
-        padding 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-        min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-        transform 0.12s ease;
+      gap: var(--sp-8);
+      transition: background 0.14s ease;
     }
-    .floating-dock .nav-btn .ico {
-      font-size: 18px;
-      line-height: 1.1;
-      transition: font-size 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    .list-row:last-child { border-bottom: none; }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); }
+    .card-title {
+      font-size: 14px; font-weight: 700; color: var(--text);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      flex: 1; min-width: 0; cursor: pointer;
     }
-    .floating-dock .nav-btn .lbl {
-      display: block;
-      max-height: 15px;
-      opacity: 1;
-      overflow: hidden;
-      white-space: nowrap;
-      transition: max-height 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    .card-title:hover { color: var(--accent); }
+    .card-meta {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px; font-size: 11.5px; color: var(--muted);
     }
-    .floating-dock .nav-btn.active {
-      background: rgba(37, 99, 235, 0.14);
-      color: var(--primary);
-      box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.16);
+    .tag {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 8px;
+      border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.06);
+      font-size: 11px; font-weight: 600; color: var(--text);
     }
-    .floating-dock .nav-btn:active { transform: scale(0.92); }
-
-    /* 스크롤 시 네이버 앱처럼 작고 슬림한 반투명 미니 팝으로 축소 */
-    body.nav-compact .floating-dock {
-      bottom: calc(8px + env(safe-area-inset-bottom));
-      padding: 4px 6px;
-      gap: 2px;
-      background: rgba(255, 255, 255, 0.62);
-      transform: translateX(-50%) scale(0.88);
-      opacity: 0.9;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    .tag-btn { cursor: pointer; transition: background 0.14s, border-color 0.14s, color 0.14s; }
+    .tag-btn.open { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .card-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; padding-top: 4px;
     }
-    body.nav-compact .floating-dock .nav-btn {
-      padding: 5px 10px;
-      min-width: 40px;
-      gap: 0;
-    }
-    body.nav-compact .floating-dock .nav-btn .ico { font-size: 16px; }
-    body.nav-compact .floating-dock .nav-btn .lbl { max-height: 0; opacity: 0; }
-
-    /* Floating Action Button (+) */
-    .fab {
-      position: fixed;
-      right: 16px;
-      bottom: calc(84px + env(safe-area-inset-bottom));
-      width: 48px; height: 48px; border-radius: 999px;
-      background: rgba(37, 99, 235, 0.92);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      color: #fff; border: 1px solid rgba(255,255,255,0.35);
-      font-size: 24px; font-weight: 600; line-height: 1;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.34);
-      cursor: pointer; z-index: 30;
-      transition: bottom 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s ease;
-    }
-    body.nav-compact .fab {
-      bottom: calc(60px + env(safe-area-inset-bottom));
-      transform: scale(0.88);
-    }
-    .fab:active { transform: scale(0.84); }
-
-    /* Drawer / Native Bottom Sheet */
-    .sheet-bg { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.4); z-index: 39; }
-    .drawer {
-      position: fixed; top: 0; right: 0; bottom: 0; width: min(410px, 100%);
-      background: var(--card); border-left: 1px solid var(--border);
-      box-shadow: -8px 0 28px rgba(15, 23, 42, 0.18);
-      display: flex; flex-direction: column; z-index: 40;
-      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    .drawer.closed { transform: translateX(100%); pointer-events: none; }
-    .sheet-handle { display: none; width: 38px; height: 4px; border-radius: 99px; background: #cbd5e1; margin: 8px auto 2px; flex-shrink: 0; }
-    .drw-hd { padding: 10px 14px; background: var(--content); border-bottom: 1px solid var(--grid); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .drw-tabs { display: flex; background: var(--content); border-bottom: 1px solid var(--grid); }
-    .drw-tabs button { flex: 1; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 9px 4px; font-weight: 700; color: var(--muted); cursor: pointer; }
-    .drw-tabs button.active { border-bottom-color: var(--primary); color: var(--primary); }
-    .drw-body { flex: 1; overflow-y: auto; padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 9px; -webkit-overflow-scrolling: touch; }
-    .box { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--grid); background: var(--content); }
-
-    /* 전버젼의 직관적인 3열 공종 타일 + 파일 펼침 */
-    .stage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    .stage-btn {
-      padding: 8px 6px; border-radius: 9px; border: 1px solid var(--grid); background: var(--card);
-      text-align: center; cursor: pointer; font-weight: 700; position: relative;
-      transition: border-color 0.14s, box-shadow 0.14s, transform 0.1s;
-    }
-    .stage-btn:active { transform: scale(0.96); }
-    .stage-btn.open { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,0.22); }
-    .stage-btn small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
-    .stage-btn .fbadge {
-      display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 99px;
-      background: rgba(37,99,235,0.12); color: var(--primary); font-size: 10px; font-weight: 700;
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.07);
+      color: var(--text); white-space: nowrap; flex-shrink: 0;
     }
 
-    /* Docs 2D split */
-    .docs-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px 1fr; overflow: hidden; }
-    .tree-col { border-right: 1px solid var(--grid); background: var(--content); padding: 8px 8px 88px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
-    .tree-col button { width: 100%; border: none; background: transparent; text-align: left; padding: 7px 9px; border-radius: 8px; display: flex; justify-content: space-between; cursor: pointer; font-weight: 600; }
-    .tree-col button.active { background: #dbeafe; color: var(--primary); }
-
-    /* Settings List */
-    .set-list { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-    .set-row { width: 100%; border: none; border-bottom: 1px solid var(--grid); border-radius: 0; background: var(--card); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; }
-    .set-row:last-child { border-bottom: none; }
-    .set-row:active { background: var(--content); }
-    .set-row small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-top: 2px; }
-
-    .toast {
-      position: fixed; bottom: calc(88px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(8px); color: #fff;
-      padding: 8px 16px; border-radius: 999px;
-      font-weight: 600; font-size: 12px; z-index: 60; box-shadow: 0 8px 22px rgba(0,0,0,0.28);
-      max-width: 90%; text-align: center;
-    }
-
-    /* ==================== Lock-Aware Responsive Layout ==================== */
-    html.mode-portrait { --col1-w: 116px; --col2-w: 58px; --row-h: 28px; }
-    html.mode-portrait .sticky-2 { position: static !important; box-shadow: none !important; }
-    html.mode-portrait table.sheet thead .sticky-2 { position: sticky !important; left: auto !important; z-index: 20 !important; }
-    html.mode-portrait .mini-btns .move-btn { display: none; }
-    html.mode-portrait .floating-dock .nav-btn { padding: 6px 10px; min-width: 50px; }
-    html.mode-portrait .drawer {
-      top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 84%;
-      border-left: none; border-top: 1px solid var(--border);
-      border-radius: 18px 18px 0 0;
-    }
-    html.mode-portrait .drawer.closed { transform: translateY(100%); }
-    html.mode-portrait .sheet-handle { display: block; }
-    html.mode-portrait .docs-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-    html.mode-portrait .tree-col { border-right: none; border-bottom: 1px solid var(--grid); flex-direction: row; overflow-x: auto; padding: 6px 8px; }
-    html.mode-portrait .tree-col button { width: auto; white-space: nowrap; gap: 6px; padding: 5px 10px; border: 1px solid var(--grid); background: var(--card); }
-
-    html.mode-landscape-compact { --col1-w: 150px; --col2-w: 60px; --row-h: 25px; }
-    html.mode-landscape-compact .app-header { padding: 5px 10px; }
-    html.mode-landscape-compact .filter-bar { padding: 4px 10px; }
-    html.mode-landscape-compact .mini-btns .move-btn { display: none; }
-
-    .btn-lock { background: var(--content); color: var(--muted); border-color: var(--border); padding: 4px 8px; font-size: 11.5px; }
-    .btn-lock.locked { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
-
-    /* Clean Invisible-Border Dropdowns (겉보기엔 깔끔한 셀, 누르면 드롭다운 팝업) */
+    /* Clean Dropdowns */
     .cell-sel {
       width: 100%; height: 100%; border: none; background: transparent;
       font-family: inherit; font-size: 11.5px; font-weight: 700; color: inherit;
@@ -409,51 +470,312 @@
       -webkit-appearance: none; -moz-appearance: none; appearance: none;
     }
     .pill-sel {
-      padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-      border: 1px solid var(--border); background: var(--content); color: var(--fg);
-      cursor: pointer; outline: none;
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.08);
+      color: var(--text); cursor: pointer; outline: none;
     }
     .tag-sel {
-      padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 700;
-      border: 1px solid var(--grid); background: var(--content); color: var(--fg); cursor: pointer;
+      padding: 3px 7px; border-radius: 8px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.07);
+      color: var(--text); cursor: pointer; outline: none;
     }
 
-    /* Expandable Stage-File Panel (공정 클릭 시 파일 목록이 아래로 늘어짐) */
+    /* 직관적인 3열 공종 타일 + 파일 펼침 */
+    .stage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); margin-top: 4px; }
+    .stage-btn {
+      padding: 8px 6px; border-radius: 10px;
+      border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.05);
+      color: var(--text); text-align: center; cursor: pointer; font-weight: 700;
+      transition: border-color 0.14s, background 0.14s, transform 0.1s;
+    }
+    .stage-btn:active { transform: scale(0.96); }
+    .stage-btn.open { border-color: var(--accent); box-shadow: 0 0 0 1.5px rgba(52, 211, 153, 0.35); }
+    .stage-btn small {
+      display: flex; align-items: center; justify-content: center; gap: 3px;
+      font-size: 10.5px; color: var(--muted); font-weight: 600; margin-bottom: 3px;
+    }
+    .stage-btn .fbadge {
+      display: inline-flex; align-items: center; gap: 1px;
+      padding: 0 4px; border-radius: 99px;
+      background: rgba(52, 211, 153, 0.18); color: var(--accent);
+      font-size: 10px; font-weight: 700;
+    }
+
+    /* Expandable Stage-File Area (평탄화된 구분선 레이아웃) */
     tr.stage-expand-row td {
-      background: #f8fafc !important;
-      text-align: left !important;
-      height: auto !important;
-      padding: 10px 14px !important;
-      white-space: normal !important;
-      border-bottom: 2px solid #bfdbfe !important;
+      background: rgba(10, 15, 28, 0.66) !important;
+      text-align: left !important; height: auto !important;
+      padding: 12px var(--sp-16) !important; white-space: normal !important;
+      border-bottom: 1.5px solid rgba(52, 211, 153, 0.45) !important;
     }
     .stage-panel {
-      display: flex; flex-direction: column; gap: 7px;
-      background: #ffffff; border: 1px solid #bfdbfe; border-radius: 10px;
-      padding: 10px 12px; box-shadow: 0 3px 10px rgba(37,99,235,0.08);
+      display: flex; flex-direction: column; gap: var(--sp-8);
+      padding: 10px 0 4px;
+      border-top: 1px solid rgba(52, 211, 153, 0.32);
       margin-top: 4px;
     }
-    .stage-panel-hd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--grid); }
-    .stage-file-item {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 7px 9px; border-radius: 8px; border: 1px solid var(--grid); background: var(--content);
+    .stage-panel-hd {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--glass-divider);
     }
+    .stage-file-item {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--glass-divider);
+    }
+    .stage-file-item:last-child { border-bottom: none; }
+
+    /* Docs 2D split */
+    .docs-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr; overflow: hidden; }
+    .tree-col {
+      border-right: 1px solid var(--glass-divider);
+      background: rgba(10, 15, 28, 0.22);
+      padding: var(--sp-8) var(--sp-8) 92px;
+      overflow-y: auto; display: flex; flex-direction: column; gap: 3px;
+    }
+    .tree-col button {
+      width: 100%; border: none; background: transparent; text-align: left;
+      padding: 8px 10px; border-radius: 10px; display: flex; align-items: center;
+      justify-content: space-between; gap: 6px; cursor: pointer;
+      color: var(--muted); font-weight: 600;
+    }
+    .tree-col button:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+    .tree-col button.active {
+      background: var(--accent-soft); color: var(--accent); font-weight: 700;
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.34);
+    }
+
+    /* Tools 평탄화 리스트 */
+    .tools-sec-title {
+      font-size: 12px; font-weight: 700; color: var(--accent);
+      margin-top: var(--sp-24); margin-bottom: var(--sp-8);
+      letter-spacing: 0.02em; display: flex; align-items: center; gap: 6px;
+    }
+    .tools-sec-title:first-child { margin-top: var(--sp-16); }
+    .set-row {
+      width: 100%; border: none; border-bottom: 1px solid var(--glass-divider); border-radius: 0;
+      background: transparent; padding: 13px 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; color: var(--text);
+    }
+    .set-row:last-child { border-bottom: none; }
+    .set-row:hover { color: var(--accent); }
+    .set-row small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+
+    /* Apple 미니멀 점(·) 구분 유틸리티 푸터 */
+    .util-footer {
+      margin-top: var(--sp-24);
+      padding: var(--sp-16) 0 var(--sp-8);
+      border-top: 1px solid var(--glass-divider);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 6px; font-size: 11.5px; color: var(--muted);
+    }
+    .util-footer button {
+      border: none; background: transparent; padding: 2px 4px; color: var(--muted);
+      font-size: 11.5px; font-weight: 500; cursor: pointer;
+    }
+    .util-footer button:hover { color: var(--accent); }
+
+    /* ==================== 모바일 하단 반투명 플로팅 알약 탭바 + 전체 2×2 시트 ==================== */
+    .mobile-dock-root, .mobile-dock-backdrop, .mobile-dock-sheet { display: none; }
+    html:not(.mode-desktop) .mobile-dock-root {
+      display: flex;
+      position: fixed;
+      left: 0; right: 0;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      z-index: 60;
+      justify-content: center;
+      padding: 0 12px;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .mobile-dock-pill {
+      pointer-events: auto;
+      width: 100%; max-width: 424px;
+      display: flex; align-items: center; gap: 2px;
+      padding: 5px 6px; border-radius: 999px;
+      background: rgba(10, 15, 28, 0.74);
+      backdrop-filter: saturate(190%) blur(24px);
+      -webkit-backdrop-filter: saturate(190%) blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: max-width 0.26s cubic-bezier(0.22, 1, 0.36, 1), padding 0.24s ease;
+    }
+    .mobile-dock-btn {
+      flex: 1 1 0; min-width: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; height: 48px; padding: 4px 2px;
+      border: none; border-radius: 999px; background: transparent;
+      color: #9aa4b2; font: 600 10.5px/1.1 inherit; cursor: pointer;
+      transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1), gap 0.22s ease, color 0.16s ease, background 0.16s ease;
+    }
+    .mobile-dock-btn.hidden { display: none !important; }
+    .mobile-dock-btn .sf-ico { width: 19px; height: 19px; vertical-align: 0; transition: width 0.22s ease, height 0.22s ease; }
+    .mobile-dock-btn-txt { max-height: 14px; overflow: hidden; opacity: 1; white-space: nowrap; transition: max-height 0.22s ease, opacity 0.18s ease, transform 0.2s ease; }
+    .mobile-dock-btn.is-active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.32);
+    }
+
+    /* 스크롤 다운 시 제자리 글자 숨김 + 아이콘 축소 (1탭 즉시 클릭 유지) */
+    .mobile-dock-root.is-compact .mobile-dock-pill { max-width: 288px; padding: 4px 6px; }
+    .mobile-dock-root.is-compact .mobile-dock-pill.has-extra { max-width: 336px; }
+    .mobile-dock-root.is-compact .mobile-dock-btn { height: 34px; gap: 0; padding: 2px; }
+    .mobile-dock-root.is-compact .mobile-dock-btn .sf-ico { width: 16px; height: 16px; }
+    .mobile-dock-root.is-compact .mobile-dock-btn-txt { max-height: 0; opacity: 0; transform: translateY(3px); }
+
+    /* 전체 2×2 글래스 시트 (알약 바로 위) */
+    html:not(.mode-desktop) .mobile-dock-backdrop.is-open {
+      display: block; position: fixed; inset: 0; z-index: 58; background: rgba(2, 6, 14, 0.42);
+    }
+    html:not(.mode-desktop) .mobile-dock-sheet.is-open {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-8);
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+      width: min(360px, calc(100% - 24px));
+      padding: 12px; z-index: 61;
+      background: var(--glass-bg-overlay);
+      backdrop-filter: saturate(190%) blur(26px);
+      -webkit-backdrop-filter: saturate(190%) blur(26px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 20px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .sheet-tile {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 14px; padding: 12px 10px;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+      color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: left;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .sheet-tile small { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+    .sheet-tile .sf-ico { width: 18px; height: 18px; color: var(--accent); }
+    .sheet-tile:hover, .sheet-tile.is-active {
+      background: var(--accent-soft); border-color: var(--accent-border); color: #a7f3d0;
+    }
+
+    body.kb-open .mobile-dock-root,
+    body.kb-open .mobile-dock-sheet,
+    body.kb-open .mobile-dock-backdrop {
+      opacity: 0 !important; pointer-events: none !important; transform: translateY(24px) !important;
+    }
+
+    /* Emerald Glass FAB (+) */
+    .fab {
+      position: fixed;
+      right: 16px;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+      width: 48px; height: 48px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.26);
+      backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px);
+      color: var(--accent); border: 1px solid rgba(52, 211, 153, 0.56);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      cursor: pointer; z-index: 35;
+      transition: bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s ease, background 0.15s;
+    }
+    .fab .sf-ico { width: 22px; height: 22px; stroke-width: 2.2; }
+    .fab:hover { background: rgba(16, 185, 129, 0.38); }
+    html.mode-desktop .fab { bottom: 26px; right: 26px; }
+    body.nav-compact .fab { bottom: calc(60px + env(safe-area-inset-bottom)); transform: scale(0.88); }
+    .fab:active { transform: scale(0.84); }
+
+    /* High-Density Glass Overlay Drawer / Bottom Sheet */
+    .sheet-bg { position: fixed; inset: 0; background: rgba(2, 6, 14, 0.56); z-index: 62; }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100%);
+      background: var(--glass-bg-overlay);
+      backdrop-filter: saturate(185%) blur(26px);
+      -webkit-backdrop-filter: saturate(185%) blur(26px);
+      border-left: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.56);
+      display: flex; flex-direction: column; z-index: 64;
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .drawer.closed { transform: translateX(100%); pointer-events: none; }
+    .sheet-handle { display: none; width: 38px; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.28); margin: 8px auto 2px; flex-shrink: 0; }
+    .drw-hd {
+      padding: 12px var(--sp-16); border-bottom: 1px solid var(--glass-divider);
+      display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8);
+    }
+    .drw-tabs { display: flex; border-bottom: 1px solid var(--glass-divider); }
+    .drw-tabs button {
+      flex: 1; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+      background: transparent; padding: 10px 4px; font-weight: 700; color: var(--muted);
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .drw-tabs button.active { border-bottom-color: var(--accent); color: var(--accent); }
+    .drw-body {
+      flex: 1; overflow-y: auto; padding: 0 var(--sp-16) var(--sp-24);
+      display: flex; flex-direction: column; -webkit-overflow-scrolling: touch;
+    }
+    .drw-sec {
+      padding: 14px 0; border-bottom: 1px solid var(--glass-divider);
+      display: flex; flex-direction: column; gap: var(--sp-8);
+    }
+    .drw-sec:last-child { border-bottom: none; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: calc(88px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      background: rgba(10, 15, 28, 0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(52, 211, 153, 0.36); color: var(--text);
+      padding: 8px 16px; border-radius: 999px;
+      font-weight: 600; font-size: 12px; z-index: 70; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      max-width: 90%; text-align: center;
+    }
+
+    /* ==================== Lock-Aware Responsive Overrides ==================== */
+    html.mode-portrait { --col1-w: 118px; --col2-w: 60px; --row-h: 30px; }
+    html.mode-portrait .sticky-2 { position: static !important; box-shadow: none !important; }
+    html.mode-portrait table.sheet thead .sticky-2 { position: sticky !important; left: auto !important; z-index: 20 !important; }
+    html.mode-portrait .mini-btns .move-btn { display: none; }
+    html.mode-portrait .ver-pill { display: none; }
+    html.mode-portrait .drawer {
+      top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 84%;
+      border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px 20px 0 0;
+    }
+    html.mode-portrait .drawer.closed { transform: translateY(100%); }
+    html.mode-portrait .sheet-handle { display: block; }
+    html.mode-portrait .docs-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    html.mode-portrait .tree-col {
+      border-right: none; border-bottom: 1px solid var(--glass-divider);
+      flex-direction: row; overflow-x: auto; padding: 8px;
+    }
+    html.mode-portrait .tree-col button { width: auto; white-space: nowrap; gap: 6px; padding: 6px 11px; border: 1px solid var(--glass-border); }
+
+    html.mode-landscape-compact { --col1-w: 150px; --col2-w: 62px; --row-h: 26px; }
+    html.mode-landscape-compact .sticky-shell { padding: 5px 12px; }
+    html.mode-landscape-compact .filter-bar { padding: 5px 12px; }
+    html.mode-landscape-compact .mini-btns .move-btn { display: none; }
   </style>
 </head>
 <body>
   <div id="appStage" class="app-stage">
-  <div class="shell">
-    <!-- Main App Column (Full Width) -->
-    <div id="mainCol" class="main-col">
-      <!-- App Header -->
-      <header class="app-header">
+    <div id="mainCol" class="shell">
+      <!-- 상단 고정 글래스 헤더 (PC: 상단 1줄 탭바 통합 / 모바일: 타이틀 + 잠금·권한) -->
+      <header class="sticky-shell">
         <div class="hd-left">
-          <div class="hd-logo">공사</div>
+          <div class="hd-logo" id="hdLogo"></div>
           <div id="hdTitle" class="hd-title">공사통합관리</div>
+          <span class="ver-pill">v1.0.0</span>
         </div>
+
+        <!-- PC (>= 960px) 1줄 상단 탭바 -->
+        <nav class="desktop-top-tabs" aria-label="PC 상단 탭">
+          <button class="top-tab-btn is-active" data-nav="board"><span data-ico="board"></span><span>공정</span></button>
+          <button class="top-tab-btn" data-nav="schedule"><span data-ico="calendar"></span><span>일정</span></button>
+          <button class="top-tab-btn" data-nav="docs"><span data-ico="folder"></span><span>문서</span></button>
+          <button class="top-tab-btn" data-nav="logs"><span data-ico="shieldCheck"></span><span>기록</span></button>
+          <button class="top-tab-btn" data-nav="tools"><span data-ico="sliders"></span><span>도구</span></button>
+        </nav>
+
         <div class="hd-right">
-          <button id="btnOrientLock" class="btn btn-lock" title="가로/세로 화면 잠금 전환">🔓 자동</button>
-          <button id="btnInstallApp" class="btn btn-install hidden">📲 앱 설치</button>
+          <button id="btnOrientLock" class="btn-glass" style="padding:5px 8px;font-size:11.5px;" title="화면 방향 잠금 전환"></button>
+          <button id="btnInstallApp" class="btn-glass is-active hidden" style="padding:5px 8px;font-size:11.5px;"></button>
           <div class="seg" title="권한 전환">
             <button class="role-btn active" data-role="ADMIN">담당</button>
             <button class="role-btn" data-role="TAPPING">태핑</button>
@@ -464,165 +786,236 @@
 
       <div id="roleBanner" class="role-banner hidden"></div>
 
-      <!-- TAB 1: 공정관리 (모바일 세로=카드 / 가로·웹=엑셀표 + 전환 가능) -->
-      <section id="tab-board" class="view-pane">
-        <div class="filter-bar">
-          <input id="qSearch" class="inp" style="width:130px;flex-shrink:0;" placeholder="🔎 공사명·코드" />
-          <select id="qRegion" class="inp" style="flex-shrink:0;">
-            <option value="ALL">전체 권역</option><option value="서울">서울</option><option value="경기">경기</option>
-          </select>
-          <div class="seg" title="보기 전환">
-            <button class="view-btn" data-view="grid">표</button>
-            <button class="view-btn" data-view="card">카드</button>
-          </div>
-          <div id="grpBar" style="display:flex;gap:4px;">
-            <button class="chip on grp" data-grp="approval">품의</button>
-            <button class="chip on grp" data-grp="permit">인허가</button>
-            <button class="chip on grp" data-grp="docs">서류</button>
-            <button class="chip on grp" data-grp="pipe">배관</button>
-            <button class="chip on grp" data-grp="conn">연결</button>
-          </div>
-        </div>
-
-        <div id="gridView" class="grid-wrap">
-          <table class="sheet">
-            <thead id="sHead"></thead>
-            <tbody id="sBody"></tbody>
-          </table>
-        </div>
-
-        <div id="cardView" class="scroll-body hidden"></div>
-
-        <button id="fabAdd" class="fab" title="새 공사 추가">＋</button>
-      </section>
-
-      <!-- TAB 2: 구글 캘린더 동일 UI (월 · 주 · 3일 · 일 · 일정) -->
-      <section id="tab-schedule" class="view-pane hidden">
-        <div id="gcalMount" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;"></div>
-      </section>
-
-      <!-- TAB 3: 2차원 문서함 -->
-      <section id="tab-docs" class="view-pane hidden">
-        <div class="filter-bar">
-          <div class="seg">
-            <button id="axProj" class="active">공사별→공종</button>
-            <button id="axStage">공종별→공사</button>
-          </div>
-          <select id="docScope" class="inp">
-            <option value="ALL">전체</option>
-            <option value="SHARED">🟢 공유</option>
-            <option value="INTERNAL">🔴 사내용</option>
-          </select>
-          <div style="flex:1;"></div>
-          <button class="btn btn-primary" onclick="quickUploadAny()">+ 파일 등록</button>
-        </div>
-        <div class="docs-split">
-          <div id="docTree" class="tree-col"></div>
-          <div id="docList" class="scroll-body"></div>
-        </div>
-      </section>
-
-      <!-- TAB 4: 사외 데이터 자동 통로 & 기록 -->
-      <section id="tab-logs" class="view-pane hidden">
-        <div class="filter-bar">
-          <button class="btn c-done" onclick="simLog(true,'시공도면_확정.pdf','사내→사외','허용 도면 즉시 공유')">🟢 도면 통과</button>
-          <button class="btn c-err" onclick="simLog(false,'내부품의_금액.pdf','사내→사외','사내용 기밀 자동 차단')">🔴 기밀 차단</button>
-          <button class="btn c-err" onclick="simLog(false,'전체폴더.zip','사내→사외','일괄 다운로드 차단')">🔴 일괄 차단</button>
-          <button class="btn c-err" onclick="simLog(false,'정산툴.exe','사외→사내','실행파일 차단')">🔴 .exe 차단</button>
-        </div>
-        <div id="logList" class="scroll-body"></div>
-      </section>
-
-      <!-- TAB 5: 도구 및 앱 설정 -->
-      <section id="tab-tools" class="view-pane hidden">
-        <div class="scroll-body">
-          <div class="app-card">
-            <div style="font-weight:800;font-size:14px;">🔒 화면 방향 잠금 (모바일 세로 · 가로)</div>
-            <div style="font-size:12px;color:var(--muted);line-height:1.5;">
-              세로 고정 또는 가로 고정을 켜면, 폰을 기울이거나 키보드가 올라와도 <b>화면 모드가 마음대로 바뀌지 않습니다.</b>
+      <!-- 1층: 단일 반투명 글래스 메인 패널 (딱 1겹만!) -->
+      <main class="workspace">
+        <div class="panel">
+          <!-- TAB 1: 공정관리 -->
+          <section id="tab-board" class="view-pane">
+            <div class="filter-bar">
+              <div style="position:relative;display:flex;align-items:center;flex-shrink:0;">
+                <span data-ico="search" style="position:absolute;left:9px;color:var(--muted);pointer-events:none;"></span>
+                <input id="qSearch" class="inp" style="width:140px;padding-left:28px;" placeholder="공사명·코드" />
+              </div>
+              <select id="qRegion" class="inp" style="flex-shrink:0;">
+                <option value="ALL">전체 권역</option>
+                <option value="서울">서울</option>
+                <option value="경기">경기</option>
+              </select>
+              <div class="seg" title="보기 전환">
+                <button class="view-btn" data-view="grid">표</button>
+                <button class="view-btn" data-view="card">목록</button>
+              </div>
+              <div id="grpBar" style="display:flex;gap:5px;">
+                <button class="chip on grp" data-grp="approval">품의</button>
+                <button class="chip on grp" data-grp="permit">인허가</button>
+                <button class="chip on grp" data-grp="docs">서류</button>
+                <button class="chip on grp" data-grp="pipe">배관</button>
+                <button class="chip on grp" data-grp="conn">연결</button>
+              </div>
             </div>
-            <div class="seg" style="width:100%;margin-top:4px;">
-              <button class="orient-opt active" data-orient="auto" style="flex:1;padding:7px;">🔓 자동</button>
-              <button class="orient-opt" data-orient="portrait" style="flex:1;padding:7px;">🔒 세로 고정</button>
-              <button class="orient-opt" data-orient="landscape" style="flex:1;padding:7px;">🔒 가로 고정</button>
+
+            <div id="gridView" class="grid-wrap">
+              <table class="sheet">
+                <thead id="sHead"></thead>
+                <tbody id="sBody"></tbody>
+              </table>
             </div>
-          </div>
 
-          <div class="app-card">
-            <div style="font-weight:800;font-size:14px;">📲 홈 화면에 앱으로 설치하기</div>
-            <div style="font-size:12px;color:var(--muted);line-height:1.5;">
-              • <b>안드로이드(Chrome):</b> 위 <b>[📲 앱 설치]</b> 버튼 또는 브라우저 메뉴(⋮) → <b>앱 설치</b><br/>
-              • <b>아이폰(Safari):</b> 하단 공유 버튼(⬆️) → <b>홈 화면에 추가</b><br/>
-              • 오프라인에서도 열리고, 수정한 내용은 기기에 자동 저장됩니다.
+            <div id="cardView" class="scroll-body hidden"></div>
+          </section>
+
+          <!-- TAB 2: 스마트 다크 글래스 캘린더 (대한민국 공휴일 포함) -->
+          <section id="tab-schedule" class="view-pane hidden">
+            <div id="gcalMount" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;"></div>
+          </section>
+
+          <!-- TAB 3: 2차원 문서함 -->
+          <section id="tab-docs" class="view-pane hidden">
+            <div class="filter-bar">
+              <div class="seg">
+                <button id="axProj" class="active">공사별→공종</button>
+                <button id="axStage">공종별→공사</button>
+              </div>
+              <select id="docScope" class="inp">
+                <option value="ALL">전체 구분</option>
+                <option value="SHARED">공유 가능</option>
+                <option value="INTERNAL">사내용</option>
+              </select>
+              <div style="flex:1;"></div>
+              <button class="btn-glass is-active" onclick="quickUploadAny()"><span data-ico="upload"></span>파일 등록</button>
             </div>
-            <button id="btnInstallInTools" class="btn btn-primary" style="padding:9px;margin-top:4px;">📲 지금 앱으로 설치</button>
-          </div>
+            <div class="docs-split">
+              <div id="docTree" class="tree-col"></div>
+              <div id="docList" class="scroll-body"></div>
+            </div>
+          </section>
 
-          <div class="set-list">
-            <button class="set-row" onclick="exportTapCsv()">
-              <div>🔗 태핑파트 공유 엑셀 내려받기<small>연결 1~5차 일정만 추린 CSV 파일</small></div>
-              <span>›</span>
-            </button>
-            <button class="set-row" onclick="exportFullCsv()">
-              <div>📊 전체 공정표 엑셀 내려받기<small>한글 깨짐 없는 전체 공정표 CSV</small></div>
-              <span>›</span>
-            </button>
-            <button class="set-row" onclick="exportIcs()">
-              <div>📅 아웃룩 캘린더 일정 내려받기<small>현재 선택 권역의 .ics 일정 파일</small></div>
-              <span>›</span>
-            </button>
-            <button class="set-row" onclick="resetDemo()" style="color:var(--err);">
-              <div>↺ 샘플 데이터로 초기화<small>테스트 수정 내역을 초기 샘플로 되돌림</small></div>
-              <span>›</span>
-            </button>
-          </div>
+          <!-- TAB 4: 사외 데이터 자동 통로 & 기록 -->
+          <section id="tab-logs" class="view-pane hidden">
+            <div class="filter-bar">
+              <button class="btn-glass is-active" onclick="simLog(true,'시공도면_확정.pdf','사내→사외','허용 도면 즉시 공유')"><span data-ico="checkCircle"></span>도면 통과</button>
+              <button class="btn-glass is-danger" onclick="simLog(false,'내부품의_금액.pdf','사내→사외','사내용 기밀 자동 차단')"><span data-ico="alertCircle"></span>기밀 차단</button>
+              <button class="btn-glass is-danger" onclick="simLog(false,'전체폴더.zip','사내→사외','일괄 다운로드 차단')"><span data-ico="alertCircle"></span>일괄 차단</button>
+              <button class="btn-glass is-danger" onclick="simLog(false,'정산툴.exe','사외→사내','실행파일 차단')"><span data-ico="alertCircle"></span>.exe 차단</button>
+            </div>
+            <div id="logList" class="scroll-body"></div>
+          </section>
 
-          <div class="box" style="font-size:11.5px;color:var(--muted);line-height:1.55;">
-            <b>안내:</b> 현재 앱은 100% 가상 샘플 데이터로 동작하는 1번 블록(공사·공정) 버전입니다. 실제 회사 자료는 입력하지 말고 테스트·시연용으로 사용해 주세요.
-          </div>
+          <!-- TAB 5: 도구 및 설정 (평탄화 구분선 리스트) -->
+          <section id="tab-tools" class="view-pane hidden">
+            <div class="scroll-body">
+              <div class="tools-sec-title"><span data-ico="lock"></span>화면 방향 잠금 (모바일 세로 · 가로)</div>
+              <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">
+                세로 고정 또는 가로 고정을 켜면 OS 회전 잠금과 물리 역회전 잠금이 함께 동작해 폰을 기울여도 화면이 돌아가지 않습니다.
+              </div>
+              <div class="seg" style="width:100%;">
+                <button class="orient-opt active" data-orient="auto" style="flex:1;padding:8px;">자동 회전</button>
+                <button class="orient-opt" data-orient="portrait" style="flex:1;padding:8px;">세로 고정</button>
+                <button class="orient-opt" data-orient="landscape" style="flex:1;padding:8px;">가로 고정</button>
+              </div>
+
+              <div class="tools-sec-title"><span data-ico="download"></span>엑셀 · 아웃룩 내보내기</div>
+              <button class="set-row" onclick="exportTapCsv()">
+                <div>태핑파트 공유 엑셀 내려받기<small>연결 1~5차 일정만 추린 CSV 파일</small></div>
+                <span data-ico="chevronRight"></span>
+              </button>
+              <button class="set-row" onclick="exportFullCsv()">
+                <div>전체 공정표 엑셀 내려받기<small>한글 깨짐 없는 전체 공정표 CSV</small></div>
+                <span data-ico="chevronRight"></span>
+              </button>
+              <button class="set-row" onclick="exportIcs()">
+                <div>아웃룩 캘린더 일정 내려받기<small>현재 선택 권역의 .ics 일정 파일</small></div>
+                <span data-ico="chevronRight"></span>
+              </button>
+
+              <div class="tools-sec-title"><span data-ico="smartphone"></span>앱 설치 및 데이터 관리</div>
+              <button id="btnInstallInTools" class="set-row">
+                <div>홈 화면에 앱으로 설치하기<small>다크 글래스 아이콘 · 오프라인 실행 지원 (아이콘 변경 시 재설치 권장)</small></div>
+                <span data-ico="chevronRight"></span>
+              </button>
+              <button class="set-row" onclick="startBlankLedger()">
+                <div>빈 장부로 시작 (내 기기 전용)<small>샘플 데이터를 비우고 내 브라우저에만 직접 입력해 시작</small></div>
+                <span data-ico="chevronRight"></span>
+              </button>
+              <button class="set-row" onclick="resetDemo()" style="color:#fca5a5;">
+                <div>가상 샘플 데이터로 초기화<small>테스트 수정 내역을 초기 시연 샘플로 복원</small></div>
+                <span data-ico="rotateCcw"></span>
+              </button>
+
+              <div style="font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:16px;">
+                공개 GitHub 시연용 버전은 100% 가상 샘플만 포함하며, 입력·수정한 데이터는 서버로 전송되지 않고 현재 기기 브라우저에만 저장됩니다.
+              </div>
+
+              <footer class="util-footer">
+                <span>공사통합관리 v1.0.0</span><span>·</span>
+                <span>My Glass App OS</span><span>·</span>
+                <button onclick="startBlankLedger()">빈 장부</button><span>·</span>
+                <button onclick="resetDemo()">샘플 초기화</button><span>·</span>
+                <button onclick="triggerInstall()">앱 설치</button>
+              </footer>
+            </div>
+          </section>
         </div>
-      </section>
+      </main>
 
-      <!-- Naver-Style Floating Translucent Bottom Tab Bar -->
-      <nav id="floatingDock" class="floating-dock" aria-label="하단 플로팅 메뉴">
-        <button class="nav-btn active" data-nav="board"><span class="ico">📊</span><span class="lbl">공정</span></button>
-        <button class="nav-btn" data-nav="schedule"><span class="ico">📅</span><span class="lbl">일정</span></button>
-        <button class="nav-btn" data-nav="docs"><span class="ico">🗂️</span><span class="lbl">문서</span></button>
-        <button class="nav-btn" data-nav="logs"><span class="ico">🛡️</span><span class="lbl">기록</span></button>
-        <button class="nav-btn" data-nav="tools"><span class="ico">⚙️</span><span class="lbl">도구</span></button>
-      </nav>
-    </div>
-  </div>
+      <button id="fabAdd" class="fab" title="새 공사 추가"></button>
 
-  <!-- Slide-Over Drawer / Mobile Native Bottom Sheet -->
-  <div id="drwBg" class="sheet-bg hidden"></div>
-  <aside id="drawer" class="drawer closed">
-    <div class="sheet-handle"></div>
-    <div class="drw-hd">
-      <div style="min-width:0;">
-        <div id="drwMeta" style="font-size:11px;color:var(--muted);"></div>
-        <div id="drwTitle" style="font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">상세</div>
+      <!-- 모바일 하단 반투명 플로팅 알약 탭바 (< 960px 또는 세로 고정) -->
+      <div id="mobileDockBackdrop" class="mobile-dock-backdrop"></div>
+      <div id="mobileDockSheet" class="mobile-dock-sheet" aria-label="전체 메뉴">
+        <button class="sheet-tile" id="sheetToolsBtn">
+          <span data-ico="sliders"></span>
+          <div>도구 · 설정<small>내보내기 · 초기화</small></div>
+        </button>
+        <button class="sheet-tile" id="sheetOrientBtn">
+          <span data-ico="lock"></span>
+          <div>화면 방향 잠금<small id="sheetOrientSub">현재: 자동</small></div>
+        </button>
+        <button class="sheet-tile" id="sheetExportBtn">
+          <span data-ico="download"></span>
+          <div>전체 CSV 저장<small>엑셀 호환 내보내기</small></div>
+        </button>
+        <button class="sheet-tile" id="sheetInstallBtn">
+          <span data-ico="smartphone"></span>
+          <div>앱 설치 안내<small>홈 화면 바로가기</small></div>
+        </button>
       </div>
-      <button id="btnCloseDrw" class="btn">닫기</button>
-    </div>
-    <div class="drw-tabs">
-      <button class="dtab active" data-t="edit">⚡ 공정/일정</button>
-      <button class="dtab" data-t="memo">📝 메모</button>
-      <button class="dtab" data-t="file">📎 파일</button>
-      <button class="dtab" data-t="log">🛡️ 기록</button>
-    </div>
-    <div id="drwBody" class="drw-body"></div>
-  </aside>
 
-  <div id="toast" class="toast hidden"></div>
+      <div id="mobileDockRoot" class="mobile-dock-root">
+        <nav id="mobileDockPill" class="mobile-dock-pill" aria-label="모바일 하단 메뉴">
+          <button class="mobile-dock-btn is-active" data-nav="board">
+            <span data-ico="board"></span>
+            <span class="mobile-dock-btn-txt">공정</span>
+          </button>
+          <button class="mobile-dock-btn" data-nav="schedule">
+            <span data-ico="calendar"></span>
+            <span class="mobile-dock-btn-txt">일정</span>
+          </button>
+          <button class="mobile-dock-btn" data-nav="docs">
+            <span data-ico="folder"></span>
+            <span class="mobile-dock-btn-txt">문서</span>
+          </button>
+          <button class="mobile-dock-btn" data-nav="logs">
+            <span data-ico="shieldCheck"></span>
+            <span class="mobile-dock-btn-txt">기록</span>
+          </button>
+          <!-- 동적 활성 5번째 슬롯 (추가 탭 선택 시 고유 아이콘·이름으로 활성화) -->
+          <button id="dockExtraSlot" class="mobile-dock-btn hidden" data-nav="tools">
+            <span id="dockExtraIco"></span>
+            <span id="dockExtraTxt" class="mobile-dock-btn-txt">도구</span>
+          </button>
+          <button id="dockMoreBtn" class="mobile-dock-btn" type="button">
+            <span data-ico="more"></span>
+            <span class="mobile-dock-btn-txt">전체</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- 고밀도 글래스 상세 서랍 / 모바일 바텀 시트 -->
+    <div id="drwBg" class="sheet-bg hidden"></div>
+    <aside id="drawer" class="drawer closed">
+      <div class="sheet-handle"></div>
+      <div class="drw-hd">
+        <div style="min-width:0;">
+          <div id="drwMeta" style="font-size:11px;color:var(--muted);"></div>
+          <div id="drwTitle" style="font-weight:700;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">상세</div>
+        </div>
+        <button id="btnCloseDrw" class="btn-glass" style="padding:5px 9px;"></button>
+      </div>
+      <div class="drw-tabs">
+        <button class="dtab active" data-t="edit"><span data-ico="bolt"></span>공정/일정</button>
+        <button class="dtab" data-t="memo"><span data-ico="note"></span>메모</button>
+        <button class="dtab" data-t="file"><span data-ico="paperclip"></span>파일</button>
+        <button class="dtab" data-t="log"><span data-ico="shieldCheck"></span>기록</button>
+      </div>
+      <div id="drwBody" class="drw-body"></div>
+    </aside>
+
+    <div id="toast" class="toast hidden"></div>
   </div><!-- /#appStage -->
 
+  <script src="./js/glass-dock-kit.js"></script>
   <script src="./js/project-block.js"></script>
   <script src="./js/calendar-block.js"></script>
   <script src="./js/calendar-ui.js"></script>
   <script>
+    const APP_VERSION = '1.0.0';
+    const GK = window.GlassKit;
     const PB = window.ProjectBlock;
     const CB = window.CalendarBlock;
+    const ico = (name, clsName) => GK.ico(name, clsName);
+    const $ = (id) => document.getElementById(id);
+
+    // 정적 SF 단색 라인 SVG 마운트
+    document.querySelectorAll('[data-ico]').forEach((el) => {
+      el.innerHTML = ico(el.dataset.ico);
+    });
+    $('hdLogo').innerHTML = ico('layers');
+    $('fabAdd').innerHTML = ico('plus');
+    $('btnCloseDrw').innerHTML = `${ico('x')} 닫기`;
+    $('btnInstallApp').innerHTML = `${ico('smartphone')} 설치`;
+
     const repo = new PB.LocalProjectRepository();
     const calService = new CB.CalendarService();
     const loaded = repo.load() || PB.createSampleData();
@@ -633,6 +1026,7 @@
     let logs = loaded.logs;
 
     let activeNav = 'board';
+    let moreSheetOpen = false;
     let role = 'ADMIN';
     let grps = { approval: true, permit: true, docs: true, pipe: true, conn: true };
     let collapsed = new Set();
@@ -653,11 +1047,11 @@
       l_app:'인허가', l_ok:'인허가', l_done:'인허가',
       d_des:'설계', d_cp:'설계', d_bp:'설계', d_con:'계약', d_mat:'계약', d_chk:'안전', d_gis:'준공',
     };
-    const NAV_TITLES = { board: '공사통합관리', schedule: '일정 캘린더', docs: '2차원 문서함', logs: '자동 보안·기록', tools: '도구 및 앱 설정' };
-    let expandedBoardStage = null;   // { pid, code } for inline file dropdown in Grid/Card
-    let expandedCardPid = null;      // card currently showing intuitive 3-col stage tiles
-    let expandedDrawerStage = null;  // code inside drawer 3-col tile grid
-    const $ = (id) => document.getElementById(id);
+    const NAV_TITLES = { board: '공사통합관리', schedule: '일정 캘린더', docs: '2차원 문서함', logs: '자동 보안·기록', tools: '도구 및 설정' };
+    const EXTRA_TABS = { tools: { label: '도구', icon: 'sliders' } };
+    let expandedBoardStage = null;
+    let expandedCardPid = null;
+    let expandedDrawerStage = null;
 
     // PWA Service Worker & Install Prompt
     if ('serviceWorker' in navigator) {
@@ -673,10 +1067,11 @@
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
       $('btnInstallApp').classList.add('hidden');
-      toast('앱 설치가 완료되었습니다!');
+      toast('앱 설치가 완료되었습니다.');
     });
 
-    async function triggerInstall() {
+    window.triggerInstall = async function triggerInstall() {
+      closeMoreSheet();
       if (deferredInstallPrompt) {
         deferredInstallPrompt.prompt();
         await deferredInstallPrompt.userChoice;
@@ -687,14 +1082,14 @@
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
       alert(
         isIOS
-          ? '아이폰(Safari)에서 하단 [공유 ⬆️] 버튼을 누른 뒤 [홈 화면에 추가]를 선택하면 앱으로 설치됩니다.'
-          : '브라우저 우측 상단 메뉴(⋮)에서 [앱 설치] 또는 [홈 화면에 추가]를 선택해 주세요.'
+          ? '아이폰(Safari) 하단 공유 버튼 → [홈 화면에 추가]를 누르면 다크 글래스 아이콘으로 설치됩니다.'
+          : '브라우저 우측 상단 메뉴(⋮) → [앱 설치] 또는 [홈 화면에 추가]를 선택해 주세요.'
       );
-    }
-    $('btnInstallApp').onclick = triggerInstall;
-    $('btnInstallInTools').onclick = triggerInstall;
+    };
+    $('btnInstallApp').onclick = window.triggerInstall;
+    $('btnInstallInTools').onclick = window.triggerInstall;
 
-    // ==================== Strict 3-Layer Orientation Lock ====================
+    // ==================== Strict 3-Layer Orientation Lock + Hybrid Desktop/Mobile ====================
     const ORIENT_KEY = 'gas_relocation_orient_lock_v1';
     let orientationLock = 'auto'; // 'auto' | 'portrait' | 'landscape'
     try {
@@ -710,17 +1105,14 @@
     }
 
     function isPhysicallyLandscape() {
-      // 1) Screen Orientation API가 최우선 (가상 키보드 올라옴에 절대 속지 않음)
       if (window.screen && window.screen.orientation && typeof window.screen.orientation.type === 'string') {
         const t = window.screen.orientation.type;
         if (t.startsWith('landscape')) return true;
         if (t.startsWith('portrait')) return false;
       }
-      // 2) 구형 iOS Safari용 window.orientation
       if (typeof window.orientation === 'number') {
         return Math.abs(window.orientation) === 90;
       }
-      // 3) 폴백: 확실히 가로가 세로보다 넓을 때만
       return window.innerWidth > window.innerHeight * 1.15;
     }
 
@@ -746,17 +1138,21 @@
       return detectNaturalPortrait();
     }
 
+    function isDesktopNavMode() {
+      if (isEffectivePortrait()) return false;
+      if (isMobileDevice()) return false;
+      return window.innerWidth >= 960;
+    }
+
     function applyLayoutClasses() {
       const htmlEl = document.documentElement;
       const mobile = isMobileDevice();
       const physLand = isPhysicallyLandscape();
       const portrait = isEffectivePortrait();
 
-      // 물리적 역회전 잠금: OS/브라우저가 잠금을 무시하고 화면을 돌려버려도 앱 화면 자체를 정방향 고정
       let rotClass = '';
       if (mobile && orientationLock === 'portrait' && physLand) {
         const angle = getDeviceAngle();
-        // angle 270(-90): 시계방향으로 기울임 -> +90deg 역회전 / angle 90: 반시계방향 -> -90deg 역회전
         rotClass = (angle === 270 || angle === -90) ? 'force-rot-cw' : 'force-rot-ccw';
       } else if (mobile && orientationLock === 'landscape' && !physLand) {
         rotClass = 'force-rot-cw';
@@ -772,7 +1168,9 @@
         htmlEl.style.removeProperty('--stage-h');
       }
 
-      const compactLand = !portrait && (orientationLock === 'landscape' || (mobile && physLand) || (window.innerHeight <= 520 && window.innerWidth <= 1024));
+      const desktop = isDesktopNavMode();
+      const compactLand = !portrait && !desktop && (orientationLock === 'landscape' || (mobile && physLand) || (window.innerHeight <= 520 && window.innerWidth <= 1024));
+      htmlEl.classList.toggle('mode-desktop', desktop);
       htmlEl.classList.toggle('mode-portrait', portrait);
       htmlEl.classList.toggle('mode-landscape-compact', compactLand);
     }
@@ -793,7 +1191,6 @@
             await screen.orientation.lock(target);
             return;
           } catch (_) {
-            // 안드로이드 Chrome 브라우저 탭에서는 전체화면 진입 후 lock()이 작동함
             if (allowFullscreen && isMobileDevice() && !document.fullscreenElement && typeof document.documentElement.requestFullscreen === 'function') {
               try {
                 await document.documentElement.requestFullscreen();
@@ -808,8 +1205,6 @@
     function setOrientationLock(mode, silent = false) {
       orientationLock = mode;
       try { localStorage.setItem(ORIENT_KEY, mode); } catch (_) {}
-
-      // 사용자 클릭 시 OS 네이티브 잠금 시도 (실패해도 applyLayoutClasses의 역회전 잠금이 100% 방어)
       tryNativeOrientationLock(mode, !silent);
 
       if (mode === 'portrait') userViewOverride = null;
@@ -818,10 +1213,10 @@
       renderAll();
       if (!silent) {
         const msg = mode === 'portrait'
-          ? '🔒 세로 고정 완료 (폰을 돌려도 세로 유지)'
+          ? '세로 고정 완료 (폰을 기울여도 세로 유지)'
           : mode === 'landscape'
-          ? '🔒 가로 고정 완료 (표 화면 유지)'
-          : '🔓 자동 회전 모드';
+          ? '가로 고정 완료 (표 화면 유지)'
+          : '자동 회전 모드';
         toast(msg);
       }
     }
@@ -873,20 +1268,77 @@
       return '';
     }
 
+    // ==================== 모바일 플로팅 독 & 전체 2×2 시트 ====================
+    function closeMoreSheet() {
+      moreSheetOpen = false;
+      $('mobileDockBackdrop').classList.remove('is-open');
+      $('mobileDockSheet').classList.remove('is-open');
+      $('dockMoreBtn').classList.remove('is-active');
+    }
+    function toggleMoreSheet() {
+      moreSheetOpen = !moreSheetOpen;
+      $('mobileDockBackdrop').classList.toggle('is-open', moreSheetOpen);
+      $('mobileDockSheet').classList.toggle('is-open', moreSheetOpen);
+      $('dockMoreBtn').classList.toggle('is-active', moreSheetOpen);
+      if (moreSheetOpen) dockEngine.setCompact(false);
+    }
+
+    const dockEngine = GK.initResponsiveFloatingDock($('mobileDockRoot'), {
+      downThreshold: 10,
+      upThreshold: 14,
+      topResetY: 10,
+      isDockActive: () => !isDesktopNavMode(),
+      onCompact: () => closeMoreSheet(),
+    });
+
+    function switchNav(nav) {
+      activeNav = nav;
+      closeMoreSheet();
+      closeDrawer();
+      dockEngine.resetOnTabChange();
+      renderAll();
+    }
+
     function renderChrome() {
       applyLayoutClasses();
-      $('hdTitle').textContent = NAV_TITLES[activeNav] || '공정관리';
-      document.querySelector('.app-header').classList.toggle('hidden', activeNav === 'schedule');
-      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === activeNav));
+      $('hdTitle').textContent = NAV_TITLES[activeNav] || '공사통합관리';
+
+      // PC 상단 탭바 동기화
+      document.querySelectorAll('.top-tab-btn').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.nav === activeNav);
+      });
+
+      // 모바일 하단 알약 바 + 동적 5번째 슬롯 동기화
+      const extraDef = EXTRA_TABS[activeNav];
+      const extraSlot = $('dockExtraSlot');
+      const pill = $('mobileDockPill');
+      if (extraDef) {
+        extraSlot.dataset.nav = activeNav;
+        $('dockExtraIco').innerHTML = ico(extraDef.icon);
+        $('dockExtraTxt').textContent = extraDef.label;
+        extraSlot.classList.remove('hidden');
+        extraSlot.classList.add('is-active');
+        pill.classList.add('has-extra');
+      } else {
+        extraSlot.classList.add('hidden');
+        extraSlot.classList.remove('is-active');
+        pill.classList.remove('has-extra');
+      }
+      document.querySelectorAll('.mobile-dock-btn[data-nav]').forEach((b) => {
+        if (b.id === 'dockExtraSlot') return;
+        b.classList.toggle('is-active', b.dataset.nav === activeNav);
+      });
+      $('sheetToolsBtn').classList.toggle('is-active', activeNav === 'tools');
+
       ['board', 'schedule', 'docs', 'logs', 'tools'].forEach((n) => $('tab-' + n).classList.toggle('hidden', n !== activeNav));
       document.querySelectorAll('.role-btn').forEach((b) => b.classList.toggle('active', b.dataset.role === role));
 
-      // Lock button & Tools lock selector sync
+      // 화면 방향 잠금 버튼 동기화
       const lockBtn = $('btnOrientLock');
-      if (lockBtn) {
-        lockBtn.textContent = orientationLock === 'portrait' ? '🔒 세로' : orientationLock === 'landscape' ? '🔒 가로' : '🔓 자동';
-        lockBtn.classList.toggle('locked', orientationLock !== 'auto');
-      }
+      const lockLabel = orientationLock === 'portrait' ? '세로' : orientationLock === 'landscape' ? '가로' : '자동';
+      lockBtn.innerHTML = `${ico(orientationLock === 'auto' ? 'unlock' : 'lock')} ${lockLabel}`;
+      lockBtn.classList.toggle('is-warn', orientationLock !== 'auto');
+      $('sheetOrientSub').textContent = `현재: ${lockLabel}`;
       document.querySelectorAll('.orient-opt').forEach((b) => b.classList.toggle('active', b.dataset.orient === orientationLock));
 
       const mode = currentViewMode();
@@ -899,22 +1351,11 @@
       if (role === 'ADMIN') rb.className = 'role-banner hidden';
       else if (role === 'TAPPING') {
         rb.className = 'role-banner tapping';
-        rb.textContent = '태핑파트 보기: 연결 일정·공유 문서 중심 (내부 품의 비노출)';
+        rb.innerHTML = `${ico('info')} 태핑파트 보기: 연결 일정·공유 문서 중심 (내부 품의 비노출)`;
       } else {
         rb.className = 'role-banner contractor';
-        rb.textContent = '협력사 보기: 계약 공사 1건(샘플 A구역 본관)만 표시 · 기밀 자동 차단';
+        rb.innerHTML = `${ico('shieldCheck')} 협력사 보기: 계약 공사 1건만 표시 · 사내용 기밀 자동 차단`;
       }
-    }
-
-    function renderBoard() {
-      const sub = scopedBoard();
-      const list = sub.all();
-      const mode = currentViewMode();
-      $('gridView').classList.toggle('hidden', mode !== 'grid');
-      $('cardView').classList.toggle('hidden', mode !== 'card');
-
-      if (mode === 'grid') renderGrid(list);
-      else renderCards(sub, list);
     }
 
     function filesForStage(pid, code) {
@@ -944,31 +1385,44 @@
       return `
         <div class="stage-panel">
           <div class="stage-panel-hd">
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <b>📂 ${sLabel}</b>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <b style="display:inline-flex;align-items:center;gap:5px;color:var(--accent);">${ico('folder')} ${sLabel}</b>
               <span style="color:var(--muted);font-size:11.5px;">파일 ${list.length}건</span>
               <select class="tag-sel ${cls(curSt)}" onchange="setStageVal('${pid}','${code}',this.value)" onclick="event.stopPropagation()">
                 ${stageOptionsHtml(curSt)}
               </select>
             </div>
-            <div style="display:flex;gap:5px;align-items:center;">
-              <button class="btn btn-primary" style="padding:3px 8px;font-size:11px;" onclick="uploadStageFile('${pid}','${code}')">+ 파일 추가</button>
-              <button class="btn" style="padding:3px 7px;font-size:11px;" onclick="closeStageExpand()">접기 ✕</button>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button class="btn-glass is-active" style="padding:4px 9px;font-size:11px;" onclick="uploadStageFile('${pid}','${code}')">${ico('plus')} 파일 추가</button>
+              <button class="btn-glass" style="padding:4px 8px;font-size:11px;" onclick="closeStageExpand()">${ico('x')} 접기</button>
             </div>
           </div>
           ${list.length ? list.map((f) => `
             <div class="stage-file-item">
               <div style="min-width:0;flex:1;">
-                <div style="font-weight:700;font-size:12px;word-break:break-all;">📄 ${f.name}</div>
+                <div style="font-weight:700;font-size:12px;word-break:break-all;display:flex;align-items:center;gap:5px;">
+                  ${ico('file')} <span>${f.name}</span>
+                </div>
                 <div style="font-size:11px;color:var(--muted);margin-top:2px;">${f.by} · ${f.date} · 원본: /저장소/${f.pid}/${f.stage}</div>
               </div>
-              <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-                <span class="pill ${f.scope === 'SHARED' ? 'c-done' : 'c-err'}" style="cursor:default;">${f.scope === 'SHARED' ? '🟢 공유' : '🔴 사내용'}</span>
-                ${role === 'ADMIN' ? `<button class="btn" style="padding:3px 6px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <span class="pill ${f.scope === 'SHARED' ? 'c-done' : 'c-err'}">${f.scope === 'SHARED' ? '공유' : '사내용'}</span>
+                ${role === 'ADMIN' ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
               </div>
             </div>
-          `).join('') : `<div style="font-size:11.5px;color:var(--muted);padding:4px 2px;">이 공종에 등록된 파일이 없습니다. 위 [+ 파일 추가] 버튼으로 바로 등록해 보세요.</div>`}
+          `).join('') : `<div style="font-size:11.5px;color:var(--muted);padding:6px 0;">이 공종에 등록된 파일이 없습니다. 위 [파일 추가] 버튼으로 바로 등록해 보세요.</div>`}
         </div>`;
+    }
+
+    function renderBoard() {
+      const sub = scopedBoard();
+      const list = sub.all();
+      const mode = currentViewMode();
+      $('gridView').classList.toggle('hidden', mode !== 'grid');
+      $('cardView').classList.toggle('hidden', mode !== 'card');
+
+      if (mode === 'grid') renderGrid(list);
+      else renderCards(sub, list);
     }
 
     function renderGrid(list) {
@@ -980,11 +1434,11 @@
 
       let h1 = `<tr><th rowspan="2" class="sticky-1">공사명</th><th rowspan="2" class="sticky-2">상태</th>`;
       let h2 = `<tr>`;
-      if (showApp) { h1 += `<th colspan="${APP_COLS.length}">① 품의</th>`; h2 += APP_COLS.map(([,l]) => `<th style="width:52px;">${l}</th>`).join(''); }
-      if (showPer) { h1 += `<th colspan="${PER_COLS.length}">② 인허가</th>`; h2 += PER_COLS.map(([,l]) => `<th style="width:52px;">${l}</th>`).join(''); }
-      if (showDoc) { h1 += `<th colspan="${DOC_COLS.length}">③ 서류</th>`; h2 += DOC_COLS.map(([,l]) => `<th style="width:56px;">${l}</th>`).join(''); }
-      if (showPipe) { h1 += `<th colspan="3">배관 1차</th><th colspan="3">배관 2차</th>`; h2 += `<th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:62px;">구분</th><th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:62px;">구분</th>`; }
-      if (showConn) { h1 += `<th colspan="3">연결 1차</th><th colspan="3">연결 2차</th>`; h2 += `<th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:62px;">구분</th><th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:62px;">구분</th>`; }
+      if (showApp) { h1 += `<th colspan="${APP_COLS.length}">1. 품의</th>`; h2 += APP_COLS.map(([,l]) => `<th style="width:54px;">${l}</th>`).join(''); }
+      if (showPer) { h1 += `<th colspan="${PER_COLS.length}">2. 인허가</th>`; h2 += PER_COLS.map(([,l]) => `<th style="width:54px;">${l}</th>`).join(''); }
+      if (showDoc) { h1 += `<th colspan="${DOC_COLS.length}">3. 서류</th>`; h2 += DOC_COLS.map(([,l]) => `<th style="width:58px;">${l}</th>`).join(''); }
+      if (showPipe) { h1 += `<th colspan="3">배관 1차</th><th colspan="3">배관 2차</th>`; h2 += `<th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:64px;">구분</th><th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:64px;">구분</th>`; }
+      if (showConn) { h1 += `<th colspan="3">연결 1차</th><th colspan="3">연결 2차</th>`; h2 += `<th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:64px;">구분</th><th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:64px;">구분</th>`; }
       $('sHead').innerHTML = h1 + '</tr>' + h2 + '</tr>';
 
       const span = 2 + (showApp ? APP_COLS.length : 0) + (showPer ? PER_COLS.length : 0) + (showDoc ? DOC_COLS.length : 0) + (showPipe ? 6 : 0) + (showConn ? 6 : 0);
@@ -994,24 +1448,24 @@
         if (p.majorGroup !== lastM) {
           lastM = p.majorGroup; lastS = '';
           const col = collapsed.has('M:' + lastM);
-          html += `<tr class="major" onclick="toggleCol('M:${lastM}')"><td colspan="${span}" class="sticky-1">${col ? '▸' : '▾'} ${lastM}</td></tr>`;
+          html += `<tr class="major" onclick="toggleCol('M:${lastM}')"><td colspan="${span}" class="sticky-1">${ico(col ? 'chevronRight' : 'chevronDown')} ${lastM}</td></tr>`;
         }
         if (collapsed.has('M:' + p.majorGroup)) return;
         if (p.minorGroup !== lastS) {
           lastS = p.minorGroup;
           const k = 'S:' + p.majorGroup + '|' + lastS;
-          html += `<tr class="minor" onclick="toggleCol('${k}')"><td colspan="${span}" class="sticky-1" style="padding-left:14px;">${collapsed.has(k) ? '▸' : '▾'} ${lastS}</td></tr>`;
+          html += `<tr class="minor" onclick="toggleCol('${k}')"><td colspan="${span}" class="sticky-1" style="padding-left:16px;">${ico(collapsed.has(k) ? 'chevronRight' : 'chevronDown')} ${lastS}</td></tr>`;
         }
         if (collapsed.has('S:' + p.majorGroup + '|' + p.minorGroup)) return;
 
         const mCnt = memos.filter((m) => m.pid === p.projectId && (role === 'ADMIN' || m.scope === 'SHARED')).length;
         const fCnt = scopedFiles().filter((f) => f.pid === p.projectId).length;
-        // 전버젼처럼 깔끔한 단일 셀: 누르면 바로 아래로 파일 목록 + 상태 드롭다운이 늘어지며 펼쳐짐
+
         const cell = (code) => {
           const st = p.stages[code] ? p.stages[code].status : '';
           const sfCnt = filesForStage(p.projectId, code).length;
           const isOpen = expandedBoardStage && expandedBoardStage.pid === p.projectId && expandedBoardStage.code === code;
-          const label = st ? (sfCnt > 0 ? `${st}(${sfCnt})` : st) : (sfCnt > 0 ? `📎${sfCnt}` : '');
+          const label = st ? (sfCnt > 0 ? `${st}(${sfCnt})` : st) : (sfCnt > 0 ? `(${sfCnt})` : '');
           return `<td class="edit ${cls(st)} ${isOpen ? 'stage-cell-active' : ''}" onclick="toggleBoardStage('${p.projectId}','${code}')" title="클릭: 파일 펼침 및 상태 변경">${label}</td>`;
         };
         const sched = (kind, r) => {
@@ -1027,9 +1481,9 @@
             <div class="name-row">
               <span class="name-txt" onclick="openDrawer('${p.projectId}','edit')">${p.name}</span>
               <span class="mini-btns">
-                ${role === 'ADMIN' ? `<button class="move-btn" onclick="moveRow('${p.projectId}','up')">▲</button><button class="move-btn" onclick="moveRow('${p.projectId}','down')">▼</button>` : ''}
-                <button onclick="openDrawer('${p.projectId}','memo')">📝${mCnt}</button>
-                <button onclick="openDrawer('${p.projectId}','file')">📎${fCnt}</button>
+                ${role === 'ADMIN' ? `<button class="move-btn" onclick="moveRow('${p.projectId}','up')" title="위로">${ico('arrowUp')}</button><button class="move-btn" onclick="moveRow('${p.projectId}','down')" title="아래로">${ico('arrowDown')}</button>` : ''}
+                <button onclick="openDrawer('${p.projectId}','memo')" title="메모">${ico('note')}${mCnt}</button>
+                <button onclick="openDrawer('${p.projectId}','file')" title="파일">${ico('paperclip')}${fCnt}</button>
               </span>
             </div>
           </td>
@@ -1043,20 +1497,19 @@
           ${showConn ? sched('연결', 1) + sched('연결', 2) : ''}
         </tr>`;
 
-        // 공종 클릭 시 바로 아래로 파일 목록 + 상태 드롭다운 펼침
         if (expandedBoardStage && expandedBoardStage.pid === p.projectId) {
           html += `<tr class="stage-expand-row"><td colspan="${span}">${renderStageFilesBlock(p.projectId, expandedBoardStage.code)}</td></tr>`;
         }
       });
-      $('sBody').innerHTML = html || `<tr><td colspan="${span}" style="padding:24px;color:var(--muted);">조건에 맞는 공사가 없습니다.</td></tr>`;
+      $('sBody').innerHTML = html || `<tr><td colspan="${span}" style="padding:36px;color:var(--muted);">표시할 공사가 없습니다. 우측 하단 + 버튼으로 새 공사를 등록해 주세요.</td></tr>`;
     }
 
     function renderCards(sub, list) {
       const sum = sub.summary();
       let html = `<div class="kpi-strip">
         <div class="kpi-box"><small>전체</small><b>${sum.total}건</b></div>
-        <div class="kpi-box"><small>진행중</small><b style="color:var(--primary)">${sum.inProgress}건</b></div>
-        <div class="kpi-box"><small>완료</small><b style="color:var(--ok)">${sum.completed}건</b></div>
+        <div class="kpi-box"><small>진행중</small><b style="color:var(--info);">${sum.inProgress}건</b></div>
+        <div class="kpi-box"><small>완료</small><b style="color:var(--accent);">${sum.completed}건</b></div>
       </div>`;
 
       const cardStageList = [
@@ -1066,15 +1519,18 @@
       ];
 
       let lastM = '', lastS = '';
+      if (!list.length) {
+        html += `<div style="text-align:center;padding:44px 12px;color:var(--muted);">등록된 공사가 없습니다. 우측 하단 + 버튼으로 공사를 추가해 주세요.</div>`;
+      }
       list.forEach((p) => {
         if (p.majorGroup !== lastM) {
           lastM = p.majorGroup; lastS = '';
           const col = collapsed.has('M:' + lastM);
           const cnt = list.filter((x) => x.majorGroup === lastM).length;
-          html += `<div class="m-major" onclick="toggleCol('M:${lastM}')"><span>${col ? '▸' : '▾'} ${lastM}</span><span style="color:var(--muted);">${cnt}건</span></div>`;
+          html += `<div class="sec-major" onclick="toggleCol('M:${lastM}')"><span>${ico(col ? 'chevronRight' : 'chevronDown')} ${lastM}</span><span style="color:var(--muted);font-size:11.5px;">${cnt}건</span></div>`;
         }
         if (collapsed.has('M:' + p.majorGroup)) return;
-        if (p.minorGroup !== lastS) { lastS = p.minorGroup; html += `<div class="m-minor">${lastS}</div>`; }
+        if (p.minorGroup !== lastS) { lastS = p.minorGroup; html += `<div class="sec-minor">${lastS}</div>`; }
 
         const p1 = p.schedules.pipe_1;
         const c1 = p.schedules.conn_1;
@@ -1084,7 +1540,7 @@
         const cardOpen = expandedCardPid === p.projectId;
         const stageOpenHere = expandedBoardStage && expandedBoardStage.pid === p.projectId;
 
-        html += `<div class="app-card">
+        html += `<div class="list-row">
           <div class="card-top">
             <div class="card-title" onclick="openDrawer('${p.projectId}','edit')">${p.name}</div>
             <select class="pill-sel ${cls(p.status)}" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>
@@ -1092,7 +1548,7 @@
           <div class="card-meta">
             <span>${p.code} · ${p.region} · ${p.costType}</span>
             <button class="tag tag-btn ${cardOpen ? 'open' : ''}" onclick="toggleCardStages('${p.projectId}')">
-              서류 ${doneDoc}/${DOC_COLS.length} · 공종 ${cardOpen ? '▴' : '▾'}
+              서류 ${doneDoc}/${DOC_COLS.length} · 공종 ${ico(cardOpen ? 'chevronUp' : 'chevronDown')}
             </button>
           </div>
           ${cardOpen ? `
@@ -1102,25 +1558,31 @@
                 const cnt = filesForStage(p.projectId, code).length;
                 const open = stageOpenHere && expandedBoardStage.code === code;
                 return `<button class="stage-btn ${cls(st)} ${open ? 'open' : ''}" onclick="toggleBoardStage('${p.projectId}','${code}')">
-                  <small>${lbl}${cnt > 0 ? `<span class="fbadge">📎${cnt}</span>` : ''}</small>${st || '-'}
+                  <small>${lbl}${cnt > 0 ? `<span class="fbadge">${ico('paperclip')}${cnt}</span>` : ''}</small>${st || '-'}
                 </button>`;
               }).join('')}
             </div>
             ${stageOpenHere ? renderStageFilesBlock(p.projectId, expandedBoardStage.code) : ''}
           ` : ''}
           <div class="card-foot">
-            <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
               ${p1 && !p1.isEmpty ? `<span class="tag">배관 ${PB.shortDate(p1.startDate).slice(3)}</span><select class="tag-sel ${cls(p1.workType)}" onchange="setWorkVal('${p.projectId}','배관',1,this.value)">${workOptionsHtml(p1.workType)}</select>` : ''}
               ${c1 && !c1.isEmpty ? `<span class="tag">연결 ${PB.shortDate(c1.startDate).slice(3)}</span><select class="tag-sel ${cls(c1.workType)}" onchange="setWorkVal('${p.projectId}','연결',1,this.value)">${workOptionsHtml(c1.workType)}</select>` : ''}
             </div>
-            <div style="display:flex;gap:4px;flex-shrink:0;">
-              <button class="btn" style="padding:4px 7px;" onclick="openDrawer('${p.projectId}','memo')">📝${mCnt}</button>
-              <button class="btn" style="padding:4px 7px;" onclick="openDrawer('${p.projectId}','file')">📎${fCnt}</button>
-              <button class="btn btn-primary" style="padding:4px 9px;" onclick="openDrawer('${p.projectId}','edit')">열기</button>
+            <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button class="btn-glass" style="padding:4px 8px;font-size:11.5px;" onclick="openDrawer('${p.projectId}','memo')">${ico('note')}${mCnt}</button>
+              <button class="btn-glass" style="padding:4px 8px;font-size:11.5px;" onclick="openDrawer('${p.projectId}','file')">${ico('paperclip')}${fCnt}</button>
+              <button class="btn-glass is-active" style="padding:4px 10px;font-size:11.5px;" onclick="openDrawer('${p.projectId}','edit')">열기</button>
             </div>
           </div>
         </div>`;
       });
+
+      html += `<footer class="util-footer">
+        <span>공사통합관리 v${APP_VERSION}</span><span>·</span>
+        <button onclick="switchNav('tools')">도구·설정</button><span>·</span>
+        <button onclick="triggerInstall()">앱 설치</button>
+      </footer>`;
       $('cardView').innerHTML = html;
     }
 
@@ -1137,9 +1599,7 @@
       toast,
     });
 
-    function renderSchedule() {
-      gcalUI.render();
-    }
+    function renderSchedule() { gcalUI.render(); }
 
     function renderDocs() {
       const sc = $('docScope').value;
@@ -1151,12 +1611,12 @@
       if (axis2D === 'project') {
         scopedBoard().all().forEach((p) => {
           const c = sf.filter((f) => f.pid === p.projectId).length;
-          lt += `<button class="${key2D === 'P:' + p.projectId ? 'active' : ''}" onclick="key2D='P:${p.projectId}';renderDocs()"><span style="overflow:hidden;text-overflow:ellipsis;">📁 ${p.name}</span><span>${c}</span></button>`;
+          lt += `<button class="${key2D === 'P:' + p.projectId ? 'active' : ''}" onclick="key2D='P:${p.projectId}';renderDocs()"><span style="overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:5px;">${ico('folder')} ${p.name}</span><span>${c}</span></button>`;
         });
       } else {
         STAGES_2D.forEach((s) => {
           const c = sf.filter((f) => f.stage === s).length;
-          lt += `<button class="${key2D === 'S:' + s ? 'active' : ''}" onclick="key2D='S:${s}';renderDocs()"><span>📁 ${s}</span><span>${c}</span></button>`;
+          lt += `<button class="${key2D === 'S:' + s ? 'active' : ''}" onclick="key2D='S:${s}';renderDocs()"><span style="display:inline-flex;align-items:center;gap:5px;">${ico('folder')} ${s}</span><span>${c}</span></button>`;
         });
       }
       $('docTree').innerHTML = lt;
@@ -1164,29 +1624,30 @@
       const out = key2D === 'ALL' ? sf : key2D.startsWith('P:') ? sf.filter((f) => f.pid === key2D.slice(2)) : sf.filter((f) => f.stage === key2D.slice(2));
       $('docList').innerHTML = out.length ? out.map((f) => {
         const p = board.get(f.pid);
-        return `<div class="app-card">
+        return `<div class="list-row">
           <div class="card-top">
-            <div class="card-title">📄 ${f.name}</div>
-            <span class="pill ${f.scope === 'SHARED' ? 'c-done' : 'c-err'}">${f.scope === 'SHARED' ? '🟢 공유' : '🔴 사내용'}</span>
+            <div class="card-title" style="display:flex;align-items:center;gap:6px;">${ico('file')} <span>${f.name}</span></div>
+            <span class="pill ${f.scope === 'SHARED' ? 'c-done' : 'c-err'}">${f.scope === 'SHARED' ? '공유' : '사내용'}</span>
           </div>
           <div class="card-meta">
-            <span>${p ? p.name : f.pid}</span> · <span class="tag">${f.stage}</span> · <span>${f.date}</span>
+            <span>${p ? p.name : f.pid} · ${f.stage} · ${f.date}</span>
+            ${role === 'ADMIN' ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
           </div>
           <div style="font-size:11px;color:var(--muted);">원본 1곳: /저장소/${f.pid}/${f.stage}</div>
         </div>`;
-      }).join('') : `<div style="text-align:center;padding:40px;color:var(--muted);">표시할 파일이 없습니다.</div>`;
+      }).join('') : `<div style="text-align:center;padding:44px;color:var(--muted);">표시할 파일이 없습니다.</div>`;
     }
 
     function renderLogs() {
       const list = role === 'CONTRACTOR' ? logs.filter((l) => l.pid === 'P1') : logs;
-      $('logList').innerHTML = list.map((l) => `
-        <div class="app-card">
+      $('logList').innerHTML = list.length ? list.map((l) => `
+        <div class="list-row">
           <div class="card-top">
-            <b style="font-size:12.5px;">${l.dir} · ${l.item}</b>
-            <span class="pill ${l.ok ? 'c-done' : 'c-err'}">${l.ok ? '🟢 통과' : '🔴 차단'}</span>
+            <b style="font-size:13px;color:var(--text);">${l.dir} · ${l.item}</b>
+            <span class="pill ${l.ok ? 'c-done' : 'c-err'}">${l.ok ? '통과' : '차단'}</span>
           </div>
-          <div class="card-meta"><span>${l.pname}</span> · <span>${l.at}</span> · <span>${l.reason}</span></div>
-        </div>`).join('');
+          <div class="card-meta"><span>${l.pname} · ${l.at} · ${l.reason}</span></div>
+        </div>`).join('') : `<div style="text-align:center;padding:44px;color:var(--muted);">기록이 없습니다.</div>`;
     }
 
     function renderAll() {
@@ -1197,7 +1658,8 @@
       else if (activeNav === 'logs') renderLogs();
     }
 
-    // Direct Dropdown & Accordion Actions
+    // ==================== Direct Dropdown & Stage Expansion Actions ====================
+    window.switchNav = switchNav;
     window.toggleCol = (k) => { if (collapsed.has(k)) collapsed.delete(k); else collapsed.add(k); renderBoard(); };
     window.moveRow = (id, dir) => { if (dir === 'up') board.moveUp(id); else board.moveDown(id); persist(); renderBoard(); };
 
@@ -1263,7 +1725,7 @@
       const f = files.find((x) => x.id === fid); if (!f) return;
       f.scope = f.scope === 'SHARED' ? 'INTERNAL' : 'SHARED';
       persist(); renderAll(); if (drwPid) renderDrawer();
-      toast(`${f.name} → ${f.scope === 'SHARED' ? '🟢 사외공유 가능' : '🔴 사내용'}`);
+      toast(`${f.name} → ${f.scope === 'SHARED' ? '사외공유 가능' : '사내용'}`);
     };
     window.editDate = (id, kind, r, part) => {
       const p = board.get(id); if (!p) return;
@@ -1276,10 +1738,11 @@
       } catch (e) { toast('오류: ' + e.message); }
     };
 
-    // Drawer / Bottom Sheet
+    // ==================== 고밀도 글래스 상세 서랍 ====================
     window.openDrawer = (pid, tab = 'edit') => {
       drwPid = pid; drwTab = tab; expandedDrawerStage = null;
-      setDockCompact(false);
+      closeMoreSheet();
+      dockEngine.setCompact(false);
       $('drwBg').classList.remove('hidden');
       $('drawer').classList.remove('closed');
       renderDrawer();
@@ -1299,12 +1762,11 @@
       document.querySelectorAll('.dtab').forEach((b) => b.classList.toggle('active', b.dataset.t === drwTab));
 
       if (drwTab === 'edit') {
-        // 전버젼의 직관적인 3열 타일 메뉴 복원 + 공종 클릭 시 바로 아래로 파일/상태 드롭다운 펼침
         const makeTileGrp = (title, cols) => {
           const openInThisGrp = cols.some(([c]) => c === expandedDrawerStage);
           return `
-            <div class="box">
-              <div style="font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+            <div class="drw-sec">
+              <div style="font-weight:700;display:flex;justify-content:space-between;align-items:center;">
                 <span>${title}</span>
                 <span style="font-weight:500;color:var(--muted);font-size:11px;">공종 누르면 파일·상태 펼침</span>
               </div>
@@ -1314,7 +1776,7 @@
                   const cnt = filesForStage(p.projectId, c).length;
                   const open = expandedDrawerStage === c;
                   return `<button class="stage-btn ${cls(st)} ${open ? 'open' : ''}" onclick="toggleDrawerStage('${c}')">
-                    <small>${l}${cnt > 0 ? `<span class="fbadge">📎${cnt}</span>` : ''}</small>${st || '-'}
+                    <small>${l}${cnt > 0 ? `<span class="fbadge">${ico('paperclip')}${cnt}</span>` : ''}</small>${st || '-'}
                   </button>`;
                 }).join('')}
               </div>
@@ -1326,116 +1788,114 @@
         const c1 = p.schedules.conn_1 || { startDate: '', endDate: '', workType: '' };
 
         $('drwBody').innerHTML = `
-          <div class="box" style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="drw-sec" style="flex-direction:row;justify-content:space-between;align-items:center;">
             <b>진행상태</b>
             <select class="pill-sel ${cls(p.status)}" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>
           </div>
-          <div class="box" style="display:flex;flex-direction:column;gap:8px;">
-            <b>④ 공사 일정</b>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-              <span>배관 1차</span>
-              <div style="display:flex;gap:4px;align-items:center;">
-                <button class="btn" onclick="editDate('${p.projectId}','배관',1,'start')">${PB.shortDate(p1.startDate)||'시작'}</button>
-                <button class="btn" onclick="editDate('${p.projectId}','배관',1,'end')">${PB.shortDate(p1.endDate)||'종료'}</button>
+          <div class="drw-sec">
+            <b>4. 공사 일정</b>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="color:var(--muted);">배관 1차</span>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','배관',1,'start')">${PB.shortDate(p1.startDate)||'시작'}</button>
+                <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','배관',1,'end')">${PB.shortDate(p1.endDate)||'종료'}</button>
                 <select class="tag-sel ${cls(p1.workType)}" onchange="setWorkVal('${p.projectId}','배관',1,this.value)">${workOptionsHtml(p1.workType)}</select>
               </div>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-              <span>연결 1차</span>
-              <div style="display:flex;gap:4px;align-items:center;">
-                <button class="btn" onclick="editDate('${p.projectId}','연결',1,'start')">${PB.shortDate(c1.startDate)||'시작'}</button>
-                <button class="btn" onclick="editDate('${p.projectId}','연결',1,'end')">${PB.shortDate(c1.endDate)||'종료'}</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="color:var(--muted);">연결 1차</span>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','연결',1,'start')">${PB.shortDate(c1.startDate)||'시작'}</button>
+                <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','연결',1,'end')">${PB.shortDate(c1.endDate)||'종료'}</button>
                 <select class="tag-sel ${cls(c1.workType)}" onchange="setWorkVal('${p.projectId}','연결',1,this.value)">${workOptionsHtml(c1.workType)}</select>
               </div>
             </div>
           </div>
-          ${role === 'ADMIN' ? makeTileGrp('① 품의', APP_COLS) : ''}
-          ${role !== 'TAPPING' ? makeTileGrp('② 인허가', PER_COLS) : ''}
-          ${makeTileGrp('③ 서류', DOC_COLS)}`;
+          ${role === 'ADMIN' ? makeTileGrp('1. 품의', APP_COLS) : ''}
+          ${role !== 'TAPPING' ? makeTileGrp('2. 인허가', PER_COLS) : ''}
+          ${makeTileGrp('3. 서류', DOC_COLS)}`;
       } else if (drwTab === 'memo') {
         const ms = memos.filter((m) => m.pid === p.projectId && (role === 'ADMIN' || m.scope === 'SHARED'));
         $('drwBody').innerHTML = `
-          ${ms.map((m) => `<div class="box"><div style="display:flex;justify-content:space-between;"><b>${m.author}</b><span style="color:var(--muted);">${m.at}</span></div><div style="margin-top:4px;">${m.text}</div></div>`).join('') || '<div style="color:var(--muted);">등록된 메모가 없습니다.</div>'}
-          <textarea id="dMemo" rows="3" style="width:100%;padding:8px;" placeholder="일정 협의 메모 입력"></textarea>
-          <button class="btn btn-primary" style="width:100%;padding:9px;" onclick="addMemo('${p.projectId}')">메모 저장</button>`;
+          ${ms.map((m) => `<div class="drw-sec"><div style="display:flex;justify-content:space-between;"><b>${m.author}</b><span style="color:var(--muted);font-size:11px;">${m.at}</span></div><div style="line-height:1.5;">${m.text}</div></div>`).join('') || '<div class="drw-sec" style="color:var(--muted);">등록된 메모가 없습니다.</div>'}
+          <div class="drw-sec">
+            <textarea id="dMemo" rows="3" style="width:100%;padding:10px;" placeholder="일정 협의 메모 입력"></textarea>
+            <button class="btn-glass is-active" style="width:100%;padding:9px;" onclick="addMemo('${p.projectId}')">메모 저장</button>
+          </div>`;
       } else if (drwTab === 'file') {
         const fs = scopedFiles().filter((f) => f.pid === p.projectId);
         $('drwBody').innerHTML = `
-          ${fs.map((f) => `<div class="box"><div style="font-weight:700;">📄 ${f.name}</div><div style="color:var(--muted);margin-top:2px;">${f.stage} · ${f.date} · ${f.scope === 'SHARED' ? '🟢 공유' : '🔴 사내용'}</div></div>`).join('') || '<div style="color:var(--muted);">등록된 파일이 없습니다.</div>'}
-          <button class="btn" style="width:100%;padding:9px;" onclick="quickUpload('${p.projectId}')">+ 파일 등록 (가상)</button>`;
+          ${fs.map((f) => `<div class="drw-sec"><div style="font-weight:700;display:flex;align-items:center;gap:6px;">${ico('file')} ${f.name}</div><div style="color:var(--muted);font-size:11.5px;">${f.stage} · ${f.date} · ${f.scope === 'SHARED' ? '공유' : '사내용'}</div></div>`).join('') || '<div class="drw-sec" style="color:var(--muted);">등록된 파일이 없습니다.</div>'}
+          <div class="drw-sec">
+            <button class="btn-glass is-active" style="width:100%;padding:9px;" onclick="quickUpload('${p.projectId}')">${ico('upload')} 파일 등록</button>
+          </div>`;
       } else {
         const ls = logs.filter((l) => l.pid === p.projectId);
-        $('drwBody').innerHTML = ls.map((l) => `<div class="box"><div style="display:flex;justify-content:space-between;"><b>${l.dir}</b><span style="color:var(--muted);">${l.at}</span></div><div>${l.item}</div><div style="color:var(--muted);">${l.reason}</div></div>`).join('') || '<div style="color:var(--muted);">기록이 없습니다.</div>';
+        $('drwBody').innerHTML = ls.map((l) => `<div class="drw-sec"><div style="display:flex;justify-content:space-between;"><b>${l.dir}</b><span style="color:var(--muted);font-size:11px;">${l.at}</span></div><div>${l.item}</div><div style="color:var(--muted);font-size:11.5px;">${l.reason}</div></div>`).join('') || '<div class="drw-sec" style="color:var(--muted);">기록이 없습니다.</div>';
       }
     }
 
     window.addMemo = (pid) => { const t = $('dMemo').value.trim(); if (!t) return; memos.unshift({ pid, scope: role === 'ADMIN' ? 'INTERNAL' : 'SHARED', author: role === 'CONTRACTOR' ? '협력사' : '담당부서', text: t, at: nowStr() }); persist(); renderAll(); renderDrawer(); toast('메모 저장됨'); };
-    window.quickUpload = (pid) => { const n = prompt('파일명 입력 (예: 시공사진.jpg)'); if (!n) return; files.unshift({ id: 'F' + Date.now(), pid, stage: '안전', stageCode: 'd_chk', name: n, scope: 'SHARED', by: '담당부서', date: '27.01.01' }); persist(); renderAll(); renderDrawer(); toast('파일 등록됨'); };
-    window.quickUploadAny = () => { const p = scopedBoard().all()[0]; if (p) quickUpload(p.projectId); };
-    window.simLog = (ok, item, dir, reason) => { logs.unshift({ at: nowStr(), dir, pid: 'P1', pname: '샘플 A구역 본관 이설공사', item, ok, reason }); persist(); renderLogs(); toast(ok ? '🟢 자동 통과' : '🔴 자동 차단'); };
+    window.quickUpload = (pid) => { const n = prompt('파일명 입력 (예: 시공사진.jpg)'); if (!n) return; files.unshift({ id: 'F' + Date.now(), pid, stage: '안전', stageCode: 'd_chk', name: n, scope: 'SHARED', by: '담당부서', date: new Date().toISOString().slice(2, 10).replace(/-/g, '.') }); persist(); renderAll(); renderDrawer(); toast('파일 등록됨'); };
+    window.quickUploadAny = () => { const p = scopedBoard().all()[0]; if (p) quickUpload(p.projectId); else toast('먼저 공사를 1건 이상 등록해 주세요.'); };
+    window.simLog = (ok, item, dir, reason) => { logs.unshift({ at: nowStr(), dir, pid: 'P1', pname: '샘플 A구역 본관 이설공사', item, ok, reason }); persist(); renderLogs(); toast(ok ? '허용 항목 자동 통과' : '위험 항목 자동 차단'); };
 
     function dl(name, txt, mime) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: mime })); a.download = name; a.click(); }
     window.exportTapCsv = () => { dl('태핑파트_연결일정.csv', PB.ProjectExporter.toTappingCsv(scopedBoard().all(), $('qRegion').value), 'text/csv;charset=utf-8'); toast('태핑 CSV 내려받기 완료'); };
     window.exportFullCsv = () => { dl('공급시설_전체공정표.csv', PB.ProjectExporter.toFullCsv(scopedBoard().all()), 'text/csv;charset=utf-8'); toast('전체 CSV 내려받기 완료'); };
     window.exportIcs = () => { dl('이설공사_일정_아웃룩용.ics', PB.ProjectExporter.toOutlookIcs(scopedBoard().all(), $('qRegion').value), 'text/calendar;charset=utf-8'); toast('아웃룩(.ics) 내려받기 완료'); };
+
+    window.startBlankLedger = () => {
+      if (!confirm('샘플 데이터를 비우고 내 기기 전용 빈 장부로 시작할까요?')) return;
+      board = new PB.ProjectBoard([]);
+      files = [];
+      memos = [];
+      logs = [];
+      calService.clearCustom();
+      expandedBoardStage = null;
+      expandedCardPid = null;
+      persist();
+      renderAll();
+      toast('빈 장부로 전환했습니다. + 버튼으로 공사를 등록하세요.');
+    };
+
     window.resetDemo = () => {
-      if (!confirm('샘플 데이터로 초기화할까요?')) return;
+      if (!confirm('가상 샘플 데이터로 초기화할까요?')) return;
       repo.reset();
       calService.resetCustom();
       const fresh = PB.createSampleData();
       board = fresh.board; files = fresh.files; memos = fresh.memos; logs = fresh.logs;
       board.all().forEach(bindEvents);
-      renderAll(); toast('초기화 완료');
+      expandedBoardStage = null;
+      expandedCardPid = null;
+      renderAll(); toast('샘플 초기화 완료');
     };
 
     $('fabAdd').onclick = () => {
-      const n = prompt('새 공사명 입력 (가상 샘플)');
+      const n = prompt('새 공사명 입력');
       if (!n || !n.trim()) return;
-      const id = 'P' + (board.all().length + 1);
-      const p = new PB.Project({ projectId: id, majorGroup: '2. 서울(대규모)', minorGroup: '신규 구역', name: n, code: 'EX-26-00' + (board.all().length + 1), region: '서울', costType: '수탁', status: '접수', stages: { p_doc: '요청' } });
+      const id = 'P' + (Date.now().toString().slice(-4));
+      const p = new PB.Project({ projectId: id, majorGroup: '1. 신규 구역', minorGroup: '신규 사업', name: n.trim(), code: 'PRJ-' + id, region: '서울', costType: '수탁', status: '접수', stages: { p_doc: '요청' } });
       bindEvents(p); board.add(p); persist(); renderAll(); toast(`"${p.name}" 추가됨`);
     };
 
-    // ==================== Naver-Style Scroll-Compact Floating Dock ====================
-    const scrollPosMap = new WeakMap();
-    function setDockCompact(compact) {
-      document.body.classList.toggle('nav-compact', !!compact);
-    }
-
-    $('mainCol').addEventListener('scroll', (e) => {
-      const el = e.target;
-      if (!el || el.nodeType !== 1) return;
-      // 상단 필터바 가로 스크롤 등은 무시하고 실제 본문 스크롤 영역만 감지
-      if (el.classList.contains('filter-bar') || el.classList.contains('gcal-top')) return;
-      const prev = scrollPosMap.get(el) || { top: el.scrollTop, left: el.scrollLeft };
-      const dy = el.scrollTop - prev.top;
-      const dx = el.scrollLeft - prev.left;
-      scrollPosMap.set(el, { top: el.scrollTop, left: el.scrollLeft });
-
-      if (el.scrollTop <= 10 && el.scrollLeft <= 10) {
-        setDockCompact(false);
-      } else if (dy > 8 && el.scrollTop > 20) {
-        setDockCompact(true);
-      } else if (dy < -6) {
-        setDockCompact(false);
-      } else if (Math.abs(dx) > 18 && el.scrollLeft > 36) {
-        setDockCompact(true);
-      }
-    }, true);
-
-    $('floatingDock').addEventListener('mouseenter', () => setDockCompact(false));
-    $('floatingDock').addEventListener('touchstart', () => setDockCompact(false), { passive: true });
-
-    document.querySelectorAll('.nav-btn').forEach((b) => {
-      b.onclick = () => {
-        activeNav = b.dataset.nav;
-        setDockCompact(false);
-        closeDrawer();
-        renderAll();
-      };
+    // ==================== 이벤트 바인딩 ====================
+    document.querySelectorAll('.top-tab-btn, .mobile-dock-btn[data-nav]').forEach((b) => {
+      b.onclick = () => switchNav(b.dataset.nav);
     });
+    $('dockMoreBtn').onclick = toggleMoreSheet;
+    $('mobileDockBackdrop').onclick = closeMoreSheet;
+    $('sheetToolsBtn').onclick = () => switchNav('tools');
+    $('sheetOrientBtn').onclick = () => {
+      closeMoreSheet();
+      const cycle = ['auto', 'portrait', 'landscape'];
+      setOrientationLock(cycle[(cycle.indexOf(orientationLock) + 1) % cycle.length]);
+    };
+    $('sheetExportBtn').onclick = () => { closeMoreSheet(); window.exportFullCsv(); };
+    $('sheetInstallBtn').onclick = window.triggerInstall;
+
     document.querySelectorAll('.role-btn').forEach((b) => { b.onclick = () => { role = b.dataset.role; closeDrawer(); renderAll(); toast(`권한 전환: ${b.textContent}`); }; });
-    document.querySelectorAll('.view-btn').forEach((b) => { b.onclick = () => { userViewOverride = b.dataset.view; setDockCompact(false); renderAll(); }; });
+    document.querySelectorAll('.view-btn').forEach((b) => { b.onclick = () => { userViewOverride = b.dataset.view; dockEngine.setCompact(false); renderAll(); }; });
     document.querySelectorAll('.grp').forEach((b) => { b.onclick = () => { grps[b.dataset.grp] = !grps[b.dataset.grp]; renderAll(); }; });
     document.querySelectorAll('.orient-opt').forEach((b) => { b.onclick = () => setOrientationLock(b.dataset.orient); });
     $('btnOrientLock').onclick = () => {
