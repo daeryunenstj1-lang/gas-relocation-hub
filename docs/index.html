@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#2563eb" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -281,38 +281,40 @@
       max-width: 90vw; text-align: center;
     }
 
-    /* ==================== Responsive Adaptation ==================== */
-    /* Mobile Portrait: Hide left rail, show Native Bottom Nav & Bottom Sheet */
-    @media (max-width: 640px) and (orientation: portrait), (max-width: 560px) {
-      :root { --col1-w: 116px; --col2-w: 52px; --row-h: 28px; }
-      .rail { display: none; }
-      .bottom-nav { display: flex; }
-      .sticky-2 { position: static !important; box-shadow: none !important; }
-      table.sheet thead .sticky-2 { position: sticky !important; left: auto !important; z-index: 20 !important; }
-      .mini-btns .move-btn { display: none; }
-      .drawer {
-        top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 84dvh;
-        border-left: none; border-top: 1px solid var(--border);
-        border-radius: 18px 18px 0 0;
-      }
-      .drawer.closed { transform: translateY(100%); }
-      .sheet-handle { display: block; }
-      .docs-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-      .tree-col { border-right: none; border-bottom: 1px solid var(--grid); flex-direction: row; overflow-x: auto; padding: 6px 8px; }
-      .tree-col button { width: auto; white-space: nowrap; gap: 6px; padding: 5px 10px; border: 1px solid var(--grid); background: var(--card); }
+    /* ==================== Lock-Aware Responsive Layout ==================== */
+    /* Portrait mode (either auto-detected or user-locked) */
+    html.mode-portrait { --col1-w: 116px; --col2-w: 52px; --row-h: 28px; }
+    html.mode-portrait .rail { display: none; }
+    html.mode-portrait .bottom-nav { display: flex; }
+    html.mode-portrait .sticky-2 { position: static !important; box-shadow: none !important; }
+    html.mode-portrait table.sheet thead .sticky-2 { position: sticky !important; left: auto !important; z-index: 20 !important; }
+    html.mode-portrait .mini-btns .move-btn { display: none; }
+    html.mode-portrait .fab { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 14px); right: 16px; width: 50px; height: 50px; font-size: 24px; }
+    html.mode-portrait .drawer {
+      top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 84dvh;
+      border-left: none; border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0;
     }
+    html.mode-portrait .drawer.closed { transform: translateY(100%); }
+    html.mode-portrait .sheet-handle { display: block; }
+    html.mode-portrait .docs-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    html.mode-portrait .tree-col { border-right: none; border-bottom: 1px solid var(--grid); flex-direction: row; overflow-x: auto; padding: 6px 8px; }
+    html.mode-portrait .tree-col button { width: auto; white-space: nowrap; gap: 6px; padding: 5px 10px; border: 1px solid var(--grid); background: var(--card); }
 
-    /* Mobile Landscape: Keep Left Rail compact, shrink header & row height */
-    @media (max-height: 520px) and (orientation: landscape) {
-      :root { --col1-w: 150px; --col2-w: 54px; --row-h: 25px; --rail-w: 56px; }
-      .rail { padding: 6px 4px; gap: 3px; }
-      .rail-logo { width: 32px; height: 32px; font-size: 11px; margin-bottom: 2px; }
-      .nav-btn { padding: 5px 2px; font-size: 10px; }
-      .nav-btn .ico { font-size: 15px; }
-      .app-header { padding: 5px 10px; }
-      .filter-bar { padding: 4px 10px; }
-      .mini-btns .move-btn { display: none; }
-    }
+    /* Landscape compact mode (mobile landscape or user-locked landscape) */
+    html.mode-landscape-compact { --col1-w: 150px; --col2-w: 54px; --row-h: 25px; --rail-w: 56px; }
+    html.mode-landscape-compact .rail { display: flex; padding: 6px 4px; gap: 3px; }
+    html.mode-landscape-compact .bottom-nav { display: none; }
+    html.mode-landscape-compact .rail-logo { width: 32px; height: 32px; font-size: 11px; margin-bottom: 2px; }
+    html.mode-landscape-compact .nav-btn { padding: 5px 2px; font-size: 10px; }
+    html.mode-landscape-compact .nav-btn .ico { font-size: 15px; }
+    html.mode-landscape-compact .app-header { padding: 5px 10px; }
+    html.mode-landscape-compact .filter-bar { padding: 4px 10px; }
+    html.mode-landscape-compact .mini-btns .move-btn { display: none; }
+    html.mode-landscape-compact .fab { bottom: 18px; right: 18px; width: 44px; height: 44px; font-size: 22px; }
+
+    .btn-lock { background: var(--content); color: var(--muted); border-color: var(--border); padding: 4px 8px; font-size: 11.5px; }
+    .btn-lock.locked { background: var(--warn-soft); color: var(--warn); border-color: #fde68a; }
   </style>
 </head>
 <body>
@@ -335,6 +337,7 @@
           <div id="hdTitle" class="hd-title">공정관리</div>
         </div>
         <div class="hd-right">
+          <button id="btnOrientLock" class="btn btn-lock" title="가로/세로 화면 잠금 전환">🔓 자동</button>
           <button id="btnInstallApp" class="btn btn-install hidden">📲 앱 설치</button>
           <div class="seg" title="권한 전환">
             <button class="role-btn active" data-role="ADMIN">담당</button>
@@ -418,6 +421,18 @@
       <!-- TAB 5: 도구 및 앱 설정 -->
       <section id="tab-tools" class="view-pane hidden">
         <div class="scroll-body">
+          <div class="app-card">
+            <div style="font-weight:800;font-size:14px;">🔒 화면 방향 잠금 (모바일 세로 · 가로)</div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.5;">
+              세로 고정 또는 가로 고정을 켜면, 폰을 기울이거나 키보드가 올라와도 <b>화면 모드가 마음대로 바뀌지 않습니다.</b>
+            </div>
+            <div class="seg" style="width:100%;margin-top:4px;">
+              <button class="orient-opt active" data-orient="auto" style="flex:1;padding:7px;">🔓 자동</button>
+              <button class="orient-opt" data-orient="portrait" style="flex:1;padding:7px;">🔒 세로 고정</button>
+              <button class="orient-opt" data-orient="landscape" style="flex:1;padding:7px;">🔒 가로 고정</button>
+            </div>
+          </div>
+
           <div class="app-card">
             <div style="font-weight:800;font-size:14px;">📲 홈 화면에 앱으로 설치하기</div>
             <div style="font-size:12px;color:var(--muted);line-height:1.5;">
@@ -555,11 +570,67 @@
     $('btnInstallApp').onclick = triggerInstall;
     $('btnInstallInTools').onclick = triggerInstall;
 
-    function isPortraitNarrow() {
+    const ORIENT_KEY = 'gas_relocation_orient_lock_v1';
+    let orientationLock = 'auto'; // 'auto' | 'portrait' | 'landscape'
+    try {
+      const saved = localStorage.getItem(ORIENT_KEY);
+      if (saved === 'portrait' || saved === 'landscape' || saved === 'auto') orientationLock = saved;
+    } catch (_) {}
+    let lastAutoPortrait = (window.innerWidth <= 640 && window.innerHeight >= window.innerWidth) || window.innerWidth <= 560;
+
+    function detectNaturalPortrait() {
+      // 모바일 키보드가 올라와 높이만 줄어든 경우에는 방향 전환으로 오판하지 않음
+      if (window.screen && window.screen.orientation && window.screen.orientation.type) {
+        const t = window.screen.orientation.type;
+        if (t.startsWith('portrait')) return window.innerWidth <= 768;
+        if (t.startsWith('landscape')) return false;
+      }
       return (window.innerWidth <= 640 && window.innerHeight >= window.innerWidth) || window.innerWidth <= 560;
     }
+
+    function isEffectivePortrait() {
+      if (orientationLock === 'portrait') return true;
+      if (orientationLock === 'landscape') return false;
+      return detectNaturalPortrait();
+    }
+
+    function applyLayoutClasses() {
+      const htmlEl = document.documentElement;
+      const portrait = isEffectivePortrait();
+      const compactLand = !portrait && (orientationLock === 'landscape' || (window.innerHeight <= 520 && window.innerWidth <= 1024));
+      htmlEl.classList.toggle('mode-portrait', portrait);
+      htmlEl.classList.toggle('mode-landscape-compact', compactLand);
+    }
+
+    function setOrientationLock(mode, silent = false) {
+      orientationLock = mode;
+      try { localStorage.setItem(ORIENT_KEY, mode); } catch (_) {}
+      // 실제 모바일 PWA(설치 앱)에서 OS 화면 회전 잠금도 함께 시도
+      try {
+        if (screen.orientation) {
+          if (mode === 'portrait' && typeof screen.orientation.lock === 'function') {
+            screen.orientation.lock('portrait').catch(() => {});
+          } else if (mode === 'landscape' && typeof screen.orientation.lock === 'function') {
+            screen.orientation.lock('landscape').catch(() => {});
+          } else if (mode === 'auto' && typeof screen.orientation.unlock === 'function') {
+            screen.orientation.unlock();
+          }
+        }
+      } catch (_) {}
+
+      if (mode === 'portrait') userViewOverride = null;
+      if (mode === 'landscape') userViewOverride = 'grid';
+      applyLayoutClasses();
+      renderAll();
+      if (!silent) {
+        const msg = mode === 'portrait' ? '🔒 세로 모드 고정됨 (기울여도 유지)' : mode === 'landscape' ? '🔒 가로 모드 고정됨 (표 화면 유지)' : '🔓 자동 회전 모드';
+        toast(msg);
+      }
+    }
+
     function currentViewMode() {
-      return userViewOverride || (isPortraitNarrow() ? 'card' : 'grid');
+      if (userViewOverride) return userViewOverride;
+      return isEffectivePortrait() ? 'card' : 'grid';
     }
     function nowStr() {
       const d = new Date();
@@ -605,11 +676,20 @@
     }
 
     function renderChrome() {
+      applyLayoutClasses();
       $('hdTitle').textContent = NAV_TITLES[activeNav] || '공정관리';
       document.querySelector('.app-header').classList.toggle('hidden', activeNav === 'schedule');
       document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === activeNav));
       ['board', 'schedule', 'docs', 'logs', 'tools'].forEach((n) => $('tab-' + n).classList.toggle('hidden', n !== activeNav));
       document.querySelectorAll('.role-btn').forEach((b) => b.classList.toggle('active', b.dataset.role === role));
+
+      // Lock button & Tools lock selector sync
+      const lockBtn = $('btnOrientLock');
+      if (lockBtn) {
+        lockBtn.textContent = orientationLock === 'portrait' ? '🔒 세로' : orientationLock === 'landscape' ? '🔒 가로' : '🔓 자동';
+        lockBtn.classList.toggle('locked', orientationLock !== 'auto');
+      }
+      document.querySelectorAll('.orient-opt').forEach((b) => b.classList.toggle('active', b.dataset.orient === orientationLock));
 
       const mode = currentViewMode();
       document.querySelectorAll('.view-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === mode));
@@ -959,15 +1039,36 @@
     document.querySelectorAll('.role-btn').forEach((b) => { b.onclick = () => { role = b.dataset.role; closeDrawer(); renderAll(); toast(`권한 전환: ${b.textContent}`); }; });
     document.querySelectorAll('.view-btn').forEach((b) => { b.onclick = () => { userViewOverride = b.dataset.view; renderAll(); }; });
     document.querySelectorAll('.grp').forEach((b) => { b.onclick = () => { grps[b.dataset.grp] = !grps[b.dataset.grp]; renderAll(); }; });
+    document.querySelectorAll('.orient-opt').forEach((b) => { b.onclick = () => setOrientationLock(b.dataset.orient); });
+    $('btnOrientLock').onclick = () => {
+      const cycle = ['auto', 'portrait', 'landscape'];
+      setOrientationLock(cycle[(cycle.indexOf(orientationLock) + 1) % cycle.length]);
+    };
     $('qSearch').oninput = renderBoard;
     $('qRegion').onchange = renderAll;
     $('axProj').onclick = () => { axis2D = 'project'; key2D = 'ALL'; renderDocs(); };
     $('axStage').onclick = () => { axis2D = 'stage'; key2D = 'ALL'; renderDocs(); };
     $('docScope').onchange = renderDocs;
 
-    window.addEventListener('resize', () => { userViewOverride = null; renderAll(); });
+    // 잠금(portrait/landscape) 상태일 때는 화면 회전·키보드 팝업에도 모드가 절대 바뀌지 않음
+    window.addEventListener('resize', () => {
+      if (orientationLock !== 'auto') {
+        applyLayoutClasses();
+        return;
+      }
+      const nowPortrait = detectNaturalPortrait();
+      if (nowPortrait !== lastAutoPortrait) {
+        lastAutoPortrait = nowPortrait;
+        userViewOverride = null;
+        renderAll();
+      }
+    });
 
-    renderAll();
+    if (orientationLock !== 'auto') {
+      setOrientationLock(orientationLock, true);
+    } else {
+      renderAll();
+    }
   </script>
 </body>
 </html>
