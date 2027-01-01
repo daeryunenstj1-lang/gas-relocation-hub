@@ -1,0 +1,9 @@
+{
+  "name": "이설공사 공정관리 허브",
+  "short_name": "이설공정",
+  "description": "객체지향 기반 이설공사 공정관리 · 2차원 문서함 · 아웃룩/엑셀 연동 웹앱 (샘플 데모)",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb"
+}

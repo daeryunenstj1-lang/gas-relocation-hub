@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>공급시설 이설공사 통합시스템 (1차 개발본)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --content: #f8fafc;
+      --border: #d9e1ec;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1460px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .between { justify-content: space-between; }
+    h1 { font-size: 18px; margin: 0; }
+    h2 { font-size: 14px; margin: 0; }
+    h3 { font-size: 13px; margin: 0; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--content); color: var(--muted); white-space: nowrap; }
+    .b-ok { background: #ecfdf5; border-color: #a7f3d0; color: var(--success); }
+    .b-run { background: #eff6ff; border-color: #bfdbfe; color: var(--primary); }
+    .b-warn { background: #fffbeb; border-color: #fde68a; color: var(--warning); }
+    .b-err { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
+    button, select, input, textarea {
+      font-family: inherit; font-size: 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+    }
+    button { padding: 6px 11px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #eef2f7; }
+    button.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    button.primary:hover { opacity: 0.92; }
+    button.ok { background: #ecfdf5; color: var(--success); border-color: #a7f3d0; }
+    button.err { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
+    select, input, textarea { padding: 6px 9px; background: var(--content); }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; }
+    .tab-btn { background: var(--card); padding: 8px 13px; white-space: nowrap; }
+    .tab-btn.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .kpi { background: var(--content); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .kpi-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 12px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 6px; text-align: center; }
+    th { background: var(--content); color: var(--muted); font-weight: 700; white-space: nowrap; }
+    td.left, th.left { text-align: left; }
+    td.right, th.right { text-align: right; }
+    td.bl, th.bl { border-left: 1px solid var(--border); }
+    td.click { cursor: pointer; }
+    td.click:hover { background: #eff6ff; }
+    tr.major td { background: #eef2f6; font-weight: 700; text-align: left; padding: 6px 10px; }
+    tr.minor td { background: #f8fafc; font-weight: 600; color: var(--muted); text-align: left; padding: 5px 18px; }
+    .grid-2 { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 12px; }
+    .grid-eq-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .tree { background: var(--content); border: 1px solid var(--border); border-radius: 8px; padding: 8px; max-height: 500px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .tree button { width: 100%; text-align: left; display: flex; justify-content: space-between; border: none; background: transparent; padding: 6px 8px; }
+    .tree button.active { background: #dbeafe; color: var(--primary); }
+    .tree button.sub { padding-left: 22px; font-weight: 500; color: var(--muted); }
+    .item-box { background: var(--content); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .hidden { display: none !important; }
+    .toast { position: fixed; bottom: 18px; right: 18px; background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 12px; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+    .backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 50; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 520px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-hd { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-bd { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .modal-ft { padding: 10px 14px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+    .progress-bar { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--success); transition: width 0.25s; }
+    @media (max-width: 820px) {
+      .kpis, .grid-2, .grid-eq-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header -->
+    <div class="card">
+      <div class="row between">
+        <div>
+          <div class="row">
+            <h1>공급시설 이설공사 통합시스템</h1>
+            <span class="badge b-run">1차 실전 개발본 · API 연동</span>
+            <span class="badge b-ok">외부 통신 0건 · Oracle DB 호환</span>
+          </div>
+          <div class="muted" style="margin-top:4px;">
+            1층(실시간 공유 공정판) + 2층(자동 규칙 사외 데이터 통로) · 모든 화면 문구는 <b>정보 공유 · 일정 협의 · 확인 · 보완 요청</b> 기준
+          </div>
+        </div>
+        <div class="row">
+          <button onclick="window.location='/api/export/ics'">📅 아웃룩 일정(.ics)</button>
+          <button onclick="window.location='/api/export/process.csv'">📊 태핑공유 엑셀(.csv)</button>
+          <button class="ok" onclick="openRuleModal()">🛡️ 자동 보안 규칙</button>
+        </div>
+      </div>
+      <div class="kpis" id="kpiStrip"></div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="process">1층 · 실시간 공유 공정판</button>
+      <button class="tab-btn" data-tab="folders">2차원 폴더·문서함</button>
+      <button class="tab-btn" data-tab="gate">2층 · 사외 데이터 통로</button>
+      <button class="tab-btn" data-tab="review">준공·안전 서류 확인</button>
+      <button class="tab-btn" data-tab="cost">공사비 산출 (수탁·비수탁·보수)</button>
+    </div>
+
+    <!-- TAB 1: Process -->
+    <section id="tab-process" class="card" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="row between">
+        <div class="row">
+          <select id="fMajor">
+            <option value="ALL">전체 대구분</option>
+            <option>1. 공급시설 안정화</option>
+            <option>2. 서울(대규모)</option>
+            <option>3. 경기(대규모)</option>
+            <option>4. 소규모</option>
+          </select>
+          <select id="fStatus">
+            <option value="ALL">전체 상태</option>
+            <option>접수</option><option>공사계획</option><option>공사준비</option><option>공사진행</option><option>공사완료</option>
+          </select>
+          <select id="fRegion">
+            <option value="ALL">전체 권역</option><option>서울</option><option>경기</option>
+          </select>
+          <input id="fQuery" placeholder="공사명·코드 검색..." style="width:190px;" />
+        </div>
+        <div class="row">
+          <button id="btnToggleCols">↔️ 세부 공종 접기/펼치기</button>
+          <button class="primary" onclick="openAddProject()">+ 새 공사 등록</button>
+        </div>
+      </div>
+      <div class="item-box muted">
+        💡 <b>예정 · 검토중 · 확정 일정</b> 모두 승인 대기 없이 실시간 공유됩니다. 칸을 누르면 DB에 즉시 저장되고 변경 이력이 자동 기록됩니다.
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="pHead"></thead>
+          <tbody id="pBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: 2D Folders -->
+    <section id="tab-folders" class="card hidden" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="row between">
+        <div class="row">
+          <span class="muted" style="font-weight:700;">보기 방향:</span>
+          <button id="axProj" class="primary">공사별 → 공종</button>
+          <button id="axStage">공종별 → 공사</button>
+          <select id="fScope">
+            <option value="ALL">전체 파일</option>
+            <option value="INTERNAL">🔴 사내용만</option>
+            <option value="SHARED">🟢 사외공유 가능만</option>
+          </select>
+        </div>
+        <div class="row">
+          <button onclick="openTemplateModal()">⚙️ 공종/폴더 추가</button>
+          <button class="primary" onclick="openUploadModal()">+ 파일 등록</button>
+        </div>
+      </div>
+      <div class="muted">원본 파일은 <b>사내 저장소 1곳에만 저장</b>되고, 보기 방향만 바뀝니다.</div>
+      <div class="grid-2">
+        <div class="tree" id="treeLeft"></div>
+        <div class="item-box" style="background:#fff;">
+          <div class="row between" style="padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:8px;">
+            <h3 id="treeRightTitle">전체 파일</h3>
+            <span id="treeRightCnt" class="muted">0건</span>
+          </div>
+          <div id="treeRightList" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Gate -->
+    <section id="tab-gate" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="grid-eq-2">
+        <div class="card" style="border-color:#a7f3d0;">
+          <span class="badge b-ok">🟢 초록 · 자동 실시간 통과</span>
+          <p class="muted" style="margin:8px 0 0;">담당자 승인 버튼 없이 즉시 이동하고, <b>누가·언제·무엇을</b> 주고받았는지 기록만 저장됩니다. (예정·검토·확정 일정, 현장 사진, 해당 공사 도면, 제출 서류, 보완 요청 목록)</p>
+        </div>
+        <div class="card" style="border-color:#fecaca;">
+          <span class="badge b-err">🔴 빨강 · 시스템 자동 차단</span>
+          <p class="muted" style="margin:8px 0 0;">실수로 보내려 해도 <b>처음부터 전송을 차단</b>합니다. (내부 품의·결재 금액, 내부 회의 메모, 전체 폴더 일괄 다운로드, 실행파일 .exe/.bat 등)</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2 style="margin-bottom:8px;">자동 판별 규칙 실시간 테스트 (서버 API 호출)</h2>
+        <div class="row">
+          <button class="ok" onclick="testGate('SHARED','시공도면_확정본.pdf','사내→사외',false)">🟢 해당 공사 도면 공유</button>
+          <button class="ok" onclick="testGate('SHARED','현장사진_1차.jpg','사외→사내',false)">🟢 협력사 사진 제출</button>
+          <button class="err" onclick="testGate('INTERNAL','내부품의서_결재포함.pdf','사내→사외',false)">🔴 내부 품의서 전송 시도</button>
+          <button class="err" onclick="testGate('SHARED','전체공사_압축.zip','사내→사외',true)">🔴 전체 일괄 다운로드 시도</button>
+          <button class="err" onclick="testGate('SHARED','정산프로그램.exe','사외→사내',false)">🔴 실행파일(.exe) 시도</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row between" style="margin-bottom:8px;">
+          <h2>자동 기록 내역 (Oracle DB TRANSFER_LOG 호환)</h2>
+          <span id="logCnt" class="muted">0건</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>일시</th><th>방향</th><th class="left">공사명</th><th class="left">내용/파일</th><th>대상</th><th>결과</th><th class="left">사유</th></tr>
+            </thead>
+            <tbody id="logBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Review -->
+    <section id="tab-review" class="card hidden" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="row between">
+        <div class="row">
+          <span class="muted" style="font-weight:700;">확인할 공사:</span>
+          <select id="revProj"></select>
+        </div>
+        <div class="row">
+          <b id="revPct">0%</b>
+          <button class="primary" onclick="sendRevision()">보완 요청 목록 공유</button>
+        </div>
+      </div>
+      <div class="item-box muted">⚖️ 협력사가 자율 제출한 서류를 <b>확인 / 협의 필요 / 보완 요청</b>하는 용도이며, 작업 방법을 직접 지시하지 않습니다.</div>
+      <div class="progress-bar"><div class="progress-fill" id="revBar" style="width:0%"></div></div>
+      <div id="revList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </section>
+
+    <!-- TAB 5: Cost -->
+    <section id="tab-cost" class="card hidden" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="row between">
+        <div class="row">
+          <select id="costProj"></select>
+          <select id="costVer">
+            <option>초기설계</option><option>설계변경1</option><option>준공정산</option>
+          </select>
+        </div>
+        <div class="row">
+          <button onclick="addCost()">+ 항목 추가</button>
+        </div>
+      </div>
+      <div class="kpis" id="costKpis" style="margin-top:0;padding-top:0;border-top:none;"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>구분</th><th class="left">품목</th><th class="left">규격</th><th>단위</th><th class="right">수량</th><th class="right">단가(원)</th><th class="right">금액(원)</th><th>삭제</th></tr>
+          </thead>
+          <tbody id="costBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="backdrop" class="backdrop hidden">
+    <div class="modal">
+      <div class="modal-hd"><h3 id="mTitle">알림</h3><button onclick="closeModal()">닫기 ✕</button></div>
+      <div class="modal-bd" id="mBody"></div>
+      <div class="modal-ft" id="mFoot"></div>
+    </div>
+  </div>
+
+  <script>
+    let state = { templates: [], projects: [], files: [], logs: [], memos: [], reviews: [], costs: [] };
+    let showCols = true;
+    let folderAxis = 'project';
+    let treeKey = 'ALL';
+    let toastTimer = null;
+    const CELL_CYCLE = ['', '요청', '진행', '완료'];
+    const STATUS_CYCLE = ['접수', '공사계획', '공사준비', '공사진행', '공사완료'];
+    const WORK_CYCLE = ['', '주·예정', '야·예정', '주/신청', '야/신청', '주/확정', '야/확정', '주/완료', '야/완료'];
+    const $ = id => document.getElementById(id);
+    const fmt = n => Number(n || 0).toLocaleString('ko-KR');
+
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2500);
+    }
+
+    function openModal(title, body, foot = '<button onclick="closeModal()">닫기</button>') {
+      $('mTitle').textContent = title;
+      $('mBody').innerHTML = body;
+      $('mFoot').innerHTML = foot;
+      $('backdrop').classList.remove('hidden');
+    }
+    function closeModal() { $('backdrop').classList.add('hidden'); }
+
+    async function api(url, method = 'GET', data = null) {
+      const opt = { method, headers: { 'Content-Type': 'application/json' } };
+      if (data) opt.body = JSON.stringify(data);
+      const res = await fetch(url, opt);
+      const json = await res.json();
+      return { ok: res.ok, status: res.status, data: json };
+    }
+
+    async function load() {
+      const res = await api('/api/bootstrap');
+      if (res.ok) state = res.data;
+      renderAll();
+    }
+
+    function badge(val) {
+      if (!val) return '<span class="muted">-</span>';
+      if (['완료','공사완료','적합','AUTO_PASS','SHARE_LOG'].includes(val)) {
+        const lbl = val === 'AUTO_PASS' ? '자동 통과' : val === 'SHARE_LOG' ? '자동 공유' : val;
+        return `<span class="badge b-ok">${lbl}</span>`;
+      }
+      if (['진행','공사진행','공사준비','검토중'].includes(val)) return `<span class="badge b-run">${val}</span>`;
+      if (['요청','공사계획','보완필요'].includes(val)) return `<span class="badge b-warn">${val}</span>`;
+      if (['누락','AUTO_BLOCK'].includes(val)) return `<span class="badge b-err">${val === 'AUTO_BLOCK' ? '자동 차단' : val}</span>`;
+      return `<span class="badge">${val}</span>`;
+    }
+
+    function renderKPIs() {
+      const p = state.projects;
+      const items = [
+        ['① 공사접수', p.filter(x => x.status === '접수').length + '건', '기본정보 · 기본설계 · 잔존가치'],
+        ['② 공사계획', p.filter(x => ['공사계획','공사준비'].includes(x.status)).length + '건', '공사정보 · 방식설계 · 설계도'],
+        ['③ 공사실시', p.filter(x => x.status === '공사진행').length + '건', '투입정보 · 준공·안전서류'],
+        ['④ 공사정산/완료', p.filter(x => ['공사완료','보고완료','공사정산'].includes(x.status)).length + '건', '기성·정산정보 · 회계/변경계약'],
+      ];
+      $('kpiStrip').innerHTML = items.map(([t, n, s]) => `<div class="kpi"><div class="kpi-top"><span>${t}</span><span>${n}</span></div><div class="muted">${s}</div></div>`).join('');
+    }
+
+    function renderProcess() {
+      const cols = [
+        ['p_doc','공문'],['p_coop','협조'],['p_plan','보고'],['p_bill','청구'],['p_pay','입금'],['p_end','완료'],
+        ['l_app','신청'],['l_ok','허가'],['l_done','정산'],
+        ['d_des','설계'],['d_cp','방식'],['d_con','계약'],['d_mat','자재'],['d_bp','패스'],['d_chk','기검'],['d_gis','GIS'],
+      ];
+      $('pHead').innerHTML = showCols
+        ? `<tr><th class="left" rowspan="2" style="min-width:250px;">구분 / 공사명</th><th rowspan="2">상태</th><th class="bl" colspan="6">① 품의</th><th class="bl" colspan="3">② 인허가</th><th class="bl" colspan="7">③ 서류</th><th class="bl" colspan="2">④ 공사 일정</th></tr>
+           <tr>${cols.map(([,l],i)=>`<th class="${i===0||i===6||i===9?'bl':''}">${l}</th>`).join('')}<th class="bl">배관 1차</th><th>연결 1차(태핑)</th></tr>`
+        : `<tr><th class="left" style="min-width:250px;">구분 / 공사명</th><th>상태</th><th class="bl">배관 1차</th><th>연결 1차(태핑)</th></tr>`;
+
+      const fm = $('fMajor').value, fs = $('fStatus').value, fr = $('fRegion').value, fq = $('fQuery').value.trim().toLowerCase();
+      const list = state.projects.filter(p =>
+        (fm === 'ALL' || p.major_group === fm) &&
+        (fs === 'ALL' || p.status === fs) &&
+        (fr === 'ALL' || p.region === fr) &&
+        (!fq || (p.project_name + ' ' + p.project_code).toLowerCase().includes(fq))
+      );
+
+      let html = '', lastM = '', lastS = '';
+      const span = showCols ? 20 : 4;
+      list.forEach(p => {
+        if (p.major_group !== lastM) { lastM = p.major_group; lastS = ''; html += `<tr class="major"><td colspan="${span}">${p.major_group}</td></tr>`; }
+        if (p.minor_group !== lastS) { lastS = p.minor_group; html += `<tr class="minor"><td colspan="${span}">${p.minor_group}</td></tr>`; }
+        const p1 = (p.progress || {}).pipe_1 || {};
+        const c1 = (p.progress || {}).conn_1 || {};
+        const cCells = showCols ? cols.map(([k,l],i) => {
+          const v = ((p.progress || {})[k] || {}).value || '';
+          return `<td class="click ${i===0||i===6||i===9?'bl':''}" onclick="cycleCell('${p.project_id}','${k}','${l}')">${badge(v)}</td>`;
+        }).join('') : '';
+        html += `<tr>
+          <td class="left">
+            <div class="row between" style="gap:4px;">
+              <div>
+                <b>${p.project_name}</b>
+                <button style="padding:1px 6px;font-size:11px;margin-left:4px;" onclick="openMemoModal('${p.project_id}')">📝${p.memo_count || 0}</button>
+              </div>
+              <div style="display:flex;gap:2px;">
+                <button style="padding:1px 5px;font-size:10px;" title="위로" onclick="moveProj('${p.project_id}','up')">▲</button>
+                <button style="padding:1px 5px;font-size:10px;" title="아래로" onclick="moveProj('${p.project_id}','down')">▼</button>
+              </div>
+            </div>
+            <div class="muted">${p.project_code} · ${p.region} · ${p.cost_type} · 파일 ${p.file_count || 0}건</div>
+          </td>
+          <td class="click" onclick="cycleStatus('${p.project_id}')">${badge(p.status)}</td>
+          ${cCells}
+          <td class="bl click" onclick="cycleWork('${p.project_id}','pipe_1','배관 1차')">${p1.start_date ? `<div>${p1.start_date.slice(2)}~${(p1.end_date||p1.start_date).slice(5)}</div><div class="muted">${p1.work_type||'-'}</div>` : '-'}</td>
+          <td class="click" onclick="cycleWork('${p.project_id}','conn_1','연결 1차')">${c1.start_date ? `<div>${c1.start_date.slice(2)}~${(c1.end_date||c1.start_date).slice(5)}</div><div style="color:var(--primary);font-weight:600;">${c1.work_type||'-'}</div>` : '-'}</td>
+        </tr>`;
+      });
+      $('pBody').innerHTML = html || `<tr><td colspan="${span}" class="muted" style="padding:20px;">조건에 맞는 공사가 없습니다.</td></tr>`;
+    }
+
+    async function cycleCell(pid, key, label) {
+      const p = state.projects.find(x => x.project_id === pid);
+      const cur = ((p.progress || {})[key] || {}).value || '';
+      const next = CELL_CYCLE[(CELL_CYCLE.indexOf(cur) + 1) % CELL_CYCLE.length];
+      await api('/api/progress', 'POST', { project_id: pid, field_key: key, label, value: next });
+      await load();
+      toast(`${label} → ${next || '빈칸'} (DB 저장)`);
+    }
+
+    async function cycleStatus(pid) {
+      const p = state.projects.find(x => x.project_id === pid);
+      const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(p.status) + 1) % STATUS_CYCLE.length];
+      await api('/api/progress', 'POST', { project_id: pid, field_key: 'status', value: next });
+      await load();
+      toast(`진행상태 → ${next} (DB 저장)`);
+    }
+
+    async function cycleWork(pid, key, label) {
+      const p = state.projects.find(x => x.project_id === pid);
+      const cur = ((p.progress || {})[key] || {});
+      const next = WORK_CYCLE[(WORK_CYCLE.indexOf(cur.work_type || '') + 1) % WORK_CYCLE.length];
+      await api('/api/progress', 'POST', {
+        project_id: pid, field_key: key, label,
+        start_date: cur.start_date || '2027-01-12',
+        end_date: cur.end_date || '2027-01-13',
+        work_type: next,
+      });
+      await load();
+      toast(`${label} → ${next || '빈칸'} (실시간 공유)`);
+    }
+
+    async function moveProj(pid, direction) {
+      await api('/api/projects/move', 'POST', { project_id: pid, direction });
+      await load();
+    }
+
+    async function renderFolders() {
+      const scope = $('fScope').value;
+      $('axProj').className = folderAxis === 'project' ? 'primary' : '';
+      $('axStage').className = folderAxis === 'stage' ? 'primary' : '';
+
+      const res = await api(`/api/folders/tree?axis=${folderAxis}&scope=${scope}`);
+      const tree = (res.ok && res.data.tree) || [];
+      const vis = state.files.filter(f => scope === 'ALL' || f.scope_type === scope);
+
+      let leftHtml = `<button class="${treeKey==='ALL'?'active':''}" onclick="selectTree('ALL')"><span>🗂️ 전체 파일</span><span>${vis.length}</span></button>`;
+      tree.forEach(node => {
+        leftHtml += `<button class="${treeKey===node.key?'active':''}" onclick="selectTree('${node.key}')"><span>📁 ${node.label}</span><span>${node.count}</span></button>`;
+        node.children.forEach(ch => {
+          leftHtml += `<button class="sub ${treeKey===ch.key?'active':''}" onclick="selectTree('${ch.key}')"><span>└ ${ch.label}</span><span>${ch.count}</span></button>`;
+        });
+      });
+      $('treeLeft').innerHTML = leftHtml;
+
+      let list = vis, title = '전체 파일';
+      if (treeKey.startsWith('P:')) { const pid = treeKey.slice(2); list = vis.filter(f => f.project_id === pid); title = (state.projects.find(p=>p.project_id===pid)||{}).project_name || title; }
+      else if (treeKey.startsWith('PS:')) { const [,pid,sid] = treeKey.split(':'); list = vis.filter(f => f.project_id===pid && f.stage_id===sid); title = `${pid} › ${sid}`; }
+      else if (treeKey.startsWith('S:')) { const sid = treeKey.slice(2); list = vis.filter(f => f.stage_id===sid); title = sid; }
+      else if (treeKey.startsWith('SP:')) { const [,sid,pid] = treeKey.split(':'); list = vis.filter(f => f.stage_id===sid && f.project_id===pid); title = `${sid} › ${pid}`; }
+
+      $('treeRightTitle').textContent = title;
+      $('treeRightCnt').textContent = list.length + '건';
+      $('treeRightList').innerHTML = list.length ? list.map(f => {
+        const pname = (state.projects.find(p=>p.project_id===f.project_id)||{}).project_name || f.project_id;
+        return `<div class="item-box row between">
+          <div>
+            <div><b>📄 ${f.file_name}</b> ${f.scope_type==='SHARED' ? '<span class="badge b-ok">🟢 사외공유 가능</span>' : '<span class="badge b-err">🔴 사내용</span>'}</div>
+            <div class="muted">${pname} · ${f.stage_id} · ${f.uploaded_by} · ${f.uploaded_at} · 원본: ${f.storage_path}</div>
+          </div>
+          <div class="row">
+            <button onclick="toggleScope('${f.file_id}')">구분 변경</button>
+            <button class="primary" onclick="testGate('${f.scope_type}','${f.file_name}','사내→사외',false,'${f.project_id}')">외부 공유</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="muted" style="text-align:center;padding:24px;">파일이 없습니다.</div>';
+    }
+    function selectTree(k) { treeKey = k; renderFolders(); }
+
+    async function toggleScope(fid) {
+      await api('/api/files/toggle-scope', 'POST', { file_id: fid });
+      await load();
+      toast('보안 구분이 변경되었습니다.');
+    }
+
+    async function testGate(scope, fileName, dir, isBulk, pid = 'P001') {
+      const res = await api('/api/gate/transfer', 'POST', {
+        project_id: pid, file_name: fileName, scope_type: scope, direction: dir, is_bulk: isBulk
+      });
+      await load();
+      toast(`${res.data.allowed ? '🟢' : '🔴'} ${res.data.result_label}: ${res.data.reason}`);
+    }
+
+    function renderLogs() {
+      $('logCnt').textContent = state.logs.length + '건';
+      $('logBody').innerHTML = state.logs.map(l => `
+        <tr>
+          <td class="muted" style="white-space:nowrap;">${l.event_at}</td>
+          <td style="white-space:nowrap;">${l.direction}</td>
+          <td class="left">${l.project_name || '-'}</td>
+          <td class="left"><b>${l.item_desc}</b></td>
+          <td>${l.target_party || '-'}</td>
+          <td>${badge(l.result_code)}</td>
+          <td class="left muted">${l.reason || ''}</td>
+        </tr>`).join('');
+    }
+
+    function renderSelects() {
+      const opts = state.projects.map(p => `<option value="${p.project_id}">${p.project_name} (${p.project_code})</option>`).join('');
+      const prevR = $('revProj').value, prevC = $('costProj').value;
+      $('revProj').innerHTML = opts; $('costProj').innerHTML = opts;
+      if (state.projects.some(p => p.project_id === prevR)) $('revProj').value = prevR;
+      if (state.projects.some(p => p.project_id === prevC)) $('costProj').value = prevC;
+    }
+
+    function renderReview() {
+      const pid = $('revProj').value || (state.projects[0]||{}).project_id;
+      const items = state.reviews.filter(r => r.project_id === pid);
+      const ok = items.filter(i => i.review_status === '적합').length;
+      const pct = items.length ? Math.round(ok / items.length * 100) : 0;
+      $('revPct').textContent = `적합 ${ok}/${items.length}건 (${pct}%)`;
+      $('revBar').style.width = pct + '%';
+      $('revList').innerHTML = items.map(i => `
+        <div class="item-box row between">
+          <div><b>${i.doc_name}</b> <span class="muted">[${i.stage_id}]</span> ${badge(i.review_status)}${i.review_note?`<div class="muted">의견: ${i.review_note}</div>`:''}</div>
+          <select onchange="updRev('${i.review_id}', this.value)">
+            ${['누락','검토중','보완필요','적합'].map(s=>`<option ${i.review_status===s?'selected':''}>${s}</option>`).join('')}
+          </select>
+        </div>`).join('');
+    }
+
+    async function updRev(rid, status) {
+      await api('/api/reviews', 'POST', { review_id: rid, status });
+      await load();
+    }
+
+    async function sendRevision() {
+      const pid = $('revProj').value;
+      const res = await api('/api/reviews/send-revision', 'POST', { project_id: pid });
+      await load();
+      toast(res.data.sent ? `보완 요청 ${res.data.sent}건을 초록 통로로 공유·기록했습니다.` : '보완 요청할 항목이 없습니다.');
+    }
+
+    async function renderCost() {
+      const pid = $('costProj').value || (state.projects[0]||{}).project_id;
+      const ver = $('costVer').value;
+      const items = state.costs.filter(c => c.project_id === pid && c.version_name === ver);
+      const sumRes = await api(`/api/costs/summary?project_id=${pid}&version=${encodeURIComponent(ver)}`);
+      const s = sumRes.data || { material:0, labor:0, expense:0, total:0, diff_from_base:0 };
+      $('costKpis').innerHTML = [
+        ['자재비', fmt(s.material)+'원'],
+        ['노무비', fmt(s.labor)+'원'],
+        ['경비·간접비', fmt(s.expense)+'원'],
+        [`합계 (${ver})`, fmt(s.total)+'원'],
+      ].map(([l,v]) => `<div class="kpi"><div class="muted">${l}</div><div style="font-size:15px;font-weight:700;margin-top:2px;">${v}</div></div>`).join('');
+
+      $('costBody').innerHTML = items.map(it => `
+        <tr>
+          <td>${it.cost_category}</td>
+          <td class="left"><b>${it.item_name}</b></td>
+          <td class="left muted">${it.spec}</td>
+          <td>${it.unit}</td>
+          <td class="right"><input type="number" value="${it.qty}" style="width:70px;text-align:right;" onchange="updCost('${it.cost_id}',this.value,${it.unit_price})" /></td>
+          <td class="right"><input type="number" value="${it.unit_price}" style="width:100px;text-align:right;" onchange="updCost('${it.cost_id}',${it.qty},this.value)" /></td>
+          <td class="right"><b>${fmt(it.qty * it.unit_price)}</b></td>
+          <td><button class="err" onclick="delCost('${it.cost_id}')">삭제</button></td>
+        </tr>`).join('') || '<tr><td colspan="8" class="muted" style="padding:18px;">항목이 없습니다.</td></tr>';
+    }
+
+    async function addCost() {
+      await api('/api/costs', 'POST', { project_id: $('costProj').value, version_name: $('costVer').value, cost_category: '자재비', item_name: '신규 일위대가 항목', spec: '규격', unit: 'EA', qty: 1, unit_price: 100000 });
+      await load();
+    }
+    async function updCost(cid, qty, price) {
+      await api('/api/costs/update', 'POST', { cost_id: cid, qty, unit_price: price });
+      await load();
+    }
+    async function delCost(cid) {
+      await api('/api/costs/delete', 'POST', { cost_id: cid });
+      await load();
+    }
+
+    // Modals
+    function openRuleModal() {
+      openModal('🛡️ 자동 보안 규칙', `
+        <div class="item-box" style="border-color:#a7f3d0;background:#ecfdf5;"><b>🟢 초록 (실시간 자동 통과 + 기록):</b> 예정·검토·확정 일정, 현장 사진, 해당 공사 도면, 제출 서류, 보완 요청 목록</div>
+        <div class="item-box" style="border-color:#fecaca;background:#fef2f2;"><b>🔴 빨강 (시스템 자동 차단):</b> 내부 품의·결재 금액, 내부 회의 메모, 전체 일괄 다운로드, 실행파일(.exe/.bat 등)</div>
+        <div class="item-box"><b>⚖️ 법률 기준:</b> 모든 기능은 <b>정보 공유 · 일정 협의 · 확인 · 보완 요청</b> 역할만 수행하며 직접적인 업무 지시 기능을 두지 않습니다.</div>
+      `);
+    }
+
+    function openAddProject() {
+      openModal('+ 새 공사 등록', `
+        <label>대구분<select id="npM" style="width:100%;margin-top:4px;"><option>1. 공급시설 안정화</option><option selected>2. 서울(대규모)</option><option>3. 경기(대규모)</option><option>4. 소규모</option></select></label>
+        <label>소구분(구역/사업)<input id="npS" style="width:100%;margin-top:4px;" value="4) 샘플 D구역 이설공사" /></label>
+        <label>공사명<input id="npN" style="width:100%;margin-top:4px;" placeholder="예: 샘플 D구역 공급관 이설공사" /></label>
+        <div class="grid-eq-2">
+          <label>권역<select id="npR" style="width:100%;margin-top:4px;"><option>서울</option><option>경기</option></select></label>
+          <label>구분<select id="npT" style="width:100%;margin-top:4px;"><option>수탁</option><option>비수탁</option><option>보수</option></select></label>
+        </div>
+      `, '<button onclick="closeModal()">취소</button><button class="primary" onclick="submitProject()">등록</button>');
+    }
+    async function submitProject() {
+      const name = $('npN').value.trim();
+      if (!name) return toast('공사명을 입력하세요.');
+      await api('/api/projects', 'POST', { major_group: $('npM').value, minor_group: $('npS').value, project_name: name, region: $('npR').value, cost_type: $('npT').value });
+      closeModal(); await load(); toast('새 공사가 DB에 등록되었습니다.');
+    }
+
+    function openMemoModal(pid) {
+      const p = state.projects.find(x => x.project_id === pid);
+      const list = state.memos.filter(m => m.project_id === pid);
+      openModal(`📝 협의 메모 · ${p.project_name}`, `
+        <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;">
+          ${list.map(m => `<div class="item-box"><div class="row between"><b>${m.author} ${m.mentions||''}</b><span class="muted">${m.created_at}</span></div><div style="margin-top:4px;">${m.content}</div></div>`).join('') || '<div class="muted">등록된 메모가 없습니다.</div>'}
+        </div>
+        <textarea id="memoTxt" rows="3" placeholder="일정 협의·참고 메모를 입력하세요 (예: @태핑파트 1월 초 협의 예정)"></textarea>
+      `, `<button onclick="closeModal()">닫기</button><button class="primary" onclick="submitMemo('${pid}')">메모 저장</button>`);
+    }
+    async function submitMemo(pid) {
+      const content = $('memoTxt').value.trim();
+      if (!content) return;
+      await api('/api/memos', 'POST', { project_id: pid, content });
+      closeModal(); await load(); toast('협의 메모가 저장되었습니다.');
+    }
+
+    function openTemplateModal() {
+      openModal('⚙️ 공종 / 폴더 자유 추가', `
+        <div style="display:flex;flex-direction:column;gap:4px;">${state.templates.map(t=>`<div class="item-box">${t.stage_label}</div>`).join('')}</div>
+        <input id="newTpl" placeholder="예: 서류 - 민원/협의" />
+      `, '<button onclick="closeModal()">닫기</button><button class="primary" onclick="submitTpl()">추가</button>');
+    }
+    async function submitTpl() {
+      const label = $('newTpl').value.trim();
+      if (!label) return;
+      await api('/api/templates', 'POST', { label });
+      closeModal(); await load(); toast('공종이 추가되었습니다.');
+    }
+
+    function openUploadModal() {
+      openModal('+ 파일 등록', `
+        <label>공사<select id="ufP" style="width:100%;margin-top:4px;">${state.projects.map(p=>`<option value="${p.project_id}">${p.project_name}</option>`).join('')}</select></label>
+        <label>공종<select id="ufS" style="width:100%;margin-top:4px;">${state.templates.map(t=>`<option value="${t.stage_id}">${t.stage_label}</option>`).join('')}</select></label>
+        <label>파일명<input id="ufN" style="width:100%;margin-top:4px;" placeholder="예: 변경설계도_v2.pdf" /></label>
+        <label>보안 꼬리표<select id="ufSc" style="width:100%;margin-top:4px;"><option value="INTERNAL">🔴 사내용 (자동 차단)</option><option value="SHARED">🟢 사외공유 가능</option></select></label>
+      `, '<button onclick="closeModal()">취소</button><button class="primary" onclick="submitFile()">등록</button>');
+    }
+    async function submitFile() {
+      const res = await api('/api/files', 'POST', { project_id: $('ufP').value, stage_id: $('ufS').value, file_name: $('ufN').value, scope_type: $('ufSc').value });
+      closeModal(); await load();
+      toast(res.data.allowed ? '🟢 파일 등록 완료' : '🔴 차단됨: ' + res.data.reason);
+    }
+
+    function renderAll() {
+      renderKPIs(); renderProcess(); renderSelects(); renderFolders(); renderLogs(); renderReview(); renderCost();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        ['process','folders','gate','review','cost'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== btn.dataset.tab));
+      };
+    });
+    $('btnToggleCols').onclick = () => { showCols = !showCols; renderProcess(); };
+    $('fMajor').onchange = renderProcess;
+    $('fStatus').onchange = renderProcess;
+    $('fRegion').onchange = renderProcess;
+    $('fQuery').oninput = renderProcess;
+    $('axProj').onclick = () => { folderAxis = 'project'; treeKey = 'ALL'; renderFolders(); };
+    $('axStage').onclick = () => { folderAxis = 'stage'; treeKey = 'ALL'; renderFolders(); };
+    $('fScope').onchange = renderFolders;
+    $('revProj').onchange = renderReview;
+    $('costProj').onchange = renderCost;
+    $('costVer').onchange = renderCost;
+
+    load();
+  </script>
+</body>
+</html>

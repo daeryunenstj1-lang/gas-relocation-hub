@@ -1,0 +1,458 @@
+/**
+ * 1번 블록: 공사·공정 객체지향 엔진 (브라우저/웹앱용)
+ *
+ * Python 백엔드(modules/project/)와 1:1 동일한 객체 구조입니다.
+ * Google Stitch 등으로 UI(HTML/CSS)를 교체해도 이 파일의 핵심 로직은
+ * 그대로 유지됩니다.
+ */
+(function (global) {
+  'use strict';
+
+  const PROJECT_STATUSES = ['접수', '공사계획', '공사준비', '공사진행', '공사완료', '보고완료', '공사정산'];
+  const IN_PROGRESS_SET = new Set(['공사준비', '공사진행']);
+  const COMPLETED_SET = new Set(['공사완료', '보고완료', '공사정산']);
+  const STAGE_STATUSES = ['', '요청', '진행', '완료'];
+  const WORK_TYPES = ['', '주·예정', '야·예정', '주/신청', '야/신청', '주/확정', '야/확정', '주/완료', '야/완료'];
+
+  const DEFAULT_STAGES = [
+    ['p_doc', '품의', '접수', '공문'],
+    ['p_coop', '품의', '접수', '협조'],
+    ['p_plan', '품의', '계획', '보고'],
+    ['p_bill', '품의', '계획', '청구'],
+    ['p_pay', '품의', '계획', '입금'],
+    ['p_end_rpt', '품의', '완료', '완료'],
+    ['l_app', '인허가', '전공', '신청'],
+    ['l_ok', '인허가', '전공', '허가'],
+    ['l_done', '인허가', '후공', '정산'],
+    ['d_des', '서류', '전공', '설계'],
+    ['d_cp', '서류', '전공', '방식'],
+    ['d_con', '서류', '전공', '계약'],
+    ['d_mat', '서류', '전공', '자재'],
+    ['d_bp', '서류', '전공', '패스'],
+    ['d_chk', '서류', '착공', '기검'],
+    ['d_gis', '서류', '준공', 'GIS'],
+  ];
+
+  const STAGE_LABELS = Object.fromEntries(
+    DEFAULT_STAGES.map(([code, grp, sub, name]) => [code, `${grp} › ${sub} › ${name}`])
+  );
+
+  /** 다양한 날짜 문자열('26.12.09', '2026. 12. 19', '2026-12-09')을 'YYYY-MM-DD' 로 통일 */
+  function normalizeDate(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return '';
+    if (/^\d{5}(?:\.0+)?$/.test(text)) {
+      const serial = Math.floor(Number(text));
+      const base = new Date(Date.UTC(1899, 11, 30));
+      base.setUTCDate(base.getUTCDate() + serial);
+      return base.toISOString().slice(0, 10);
+    }
+    const m = text.match(/^(\d{2,4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\.?$/);
+    if (!m) throw new Error(`날짜 형식을 확인해 주세요: "${text}" (예: 26.12.28 또는 2026-12-28)`);
+    let y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (y < 100) y += 2000;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+      throw new Error(`유효하지 않은 날짜입니다: "${text}"`);
+    }
+    return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  function shortDate(iso) {
+    if (!iso) return '';
+    return iso.length === 10 ? iso.slice(2).replace(/-/g, '.') : iso;
+  }
+
+  class StageCell {
+    constructor(fieldKey, status = '', fileCount = 0) {
+      this.fieldKey = fieldKey;
+      this.status = STAGE_STATUSES.includes(status) ? status : '';
+      this.fileCount = Math.max(0, Number(fileCount) || 0);
+    }
+    get displayText() {
+      if (!this.status && this.fileCount === 0) return '';
+      if (this.fileCount > 0) return `${this.status || '첨부'} (${this.fileCount})`;
+      return this.status;
+    }
+    cycleNext() {
+      const idx = STAGE_STATUSES.indexOf(this.status);
+      this.status = STAGE_STATUSES[(idx + 1) % STAGE_STATUSES.length];
+      return this.status;
+    }
+    toJSON() {
+      return { fieldKey: this.fieldKey, status: this.status, fileCount: this.fileCount };
+    }
+  }
+
+  class WorkSchedule {
+    constructor(kind, roundNo, startDate = '', endDate = '', workType = '') {
+      if (kind !== '배관' && kind !== '연결') throw new Error('작업 종류는 배관 또는 연결이어야 합니다.');
+      const maxR = kind === '배관' ? 10 : 5;
+      if (roundNo < 1 || roundNo > maxR) throw new Error(`${kind} 차수는 1~${maxR} 범위여야 합니다.`);
+      this.kind = kind;
+      this.roundNo = Number(roundNo);
+      this.startDate = normalizeDate(startDate);
+      this.endDate = normalizeDate(endDate);
+      if (this.startDate && this.endDate && this.endDate < this.startDate) {
+        throw new Error(`종료일(${this.endDate})이 시작일(${this.startDate})보다 빠를 수 없습니다.`);
+      }
+      this.workType = WORK_TYPES.includes(workType) ? workType : '';
+    }
+    get fieldKey() {
+      return `${this.kind === '배관' ? 'pipe' : 'conn'}_${this.roundNo}`;
+    }
+    get label() {
+      return `공사 › ${this.kind} › ${this.roundNo}차`;
+    }
+    get isEmpty() {
+      return !(this.startDate || this.endDate || this.workType);
+    }
+    toJSON() {
+      return {
+        kind: this.kind,
+        roundNo: this.roundNo,
+        startDate: this.startDate,
+        endDate: this.endDate,
+        workType: this.workType,
+      };
+    }
+  }
+
+  class Project {
+    constructor(data) {
+      this.projectId = data.projectId;
+      this.majorGroup = data.majorGroup || '2. 서울(대규모)';
+      this.minorGroup = data.minorGroup || '신규 구역';
+      this.name = Project.cleanName(data.name);
+      if (!this.name) throw new Error('공사명은 비어 있을 수 없습니다.');
+      this.code = data.code || '';
+      this.costType = data.costType || '수탁';
+      this.region = data.region || '서울';
+      this.status = PROJECT_STATUSES.includes(data.status) ? data.status : '접수';
+      this.sortOrder = Number(data.sortOrder) || 0;
+      this.stages = {};
+      this.schedules = {};
+      this._listeners = [];
+
+      Object.entries(data.stages || {}).forEach(([k, v]) => {
+        if (v instanceof StageCell) this.stages[k] = v;
+        else if (typeof v === 'string') this.stages[k] = new StageCell(k, v, 0);
+        else this.stages[k] = new StageCell(k, v.status || '', v.fileCount || 0);
+      });
+
+      Object.entries(data.schedules || {}).forEach(([k, v]) => {
+        if (v instanceof WorkSchedule) this.schedules[k] = v;
+        else if (v) this.schedules[k] = new WorkSchedule(v.kind, v.roundNo, v.startDate, v.endDate, v.workType);
+      });
+    }
+
+    static cleanName(raw) {
+      return String(raw || '').replace(/\s*(?:\(\d+\)|📎\d+|📝\d+)+$/g, '').trim();
+    }
+
+    get isInProgress() { return IN_PROGRESS_SET.has(this.status); }
+    get isCompleted() { return COMPLETED_SET.has(this.status); }
+
+    onChange(fn) { this._listeners.push(fn); }
+
+    _emit(fieldKey, fieldLabel, oldVal, newVal, actor = '안전지원팀') {
+      const ev = {
+        projectId: this.projectId,
+        projectName: this.name,
+        fieldKey,
+        fieldLabel,
+        oldValue: oldVal || '빈칸',
+        newValue: newVal || '빈칸',
+        actor,
+        occurredAt: new Date().toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+      };
+      this._listeners.forEach((fn) => fn(ev));
+      return ev;
+    }
+
+    cycleStatus(actor = '안전지원팀') {
+      const old = this.status;
+      const cycle = ['접수', '공사계획', '공사준비', '공사진행', '공사완료'];
+      this.status = cycle[(cycle.indexOf(old) + 1) % cycle.length];
+      return this._emit('status', '진행상태', old, this.status, actor);
+    }
+
+    cycleStage(fieldKey, actor = '안전지원팀') {
+      const cell = this.stages[fieldKey] || new StageCell(fieldKey, '', 0);
+      const old = cell.status;
+      const next = cell.cycleNext();
+      this.stages[fieldKey] = cell;
+      return this._emit(fieldKey, STAGE_LABELS[fieldKey] || fieldKey, old, next, actor);
+    }
+
+    setSchedule(kind, roundNo, startDate, endDate, workType, actor = '안전지원팀') {
+      const sch = new WorkSchedule(kind, roundNo, startDate, endDate, workType);
+      const prev = this.schedules[sch.fieldKey];
+      const oldTxt = prev && !prev.isEmpty ? `${shortDate(prev.startDate)}~${shortDate(prev.endDate)} (${prev.workType})` : '빈칸';
+      const newTxt = !sch.isEmpty ? `${shortDate(sch.startDate)}~${shortDate(sch.endDate)} (${sch.workType})` : '빈칸';
+      this.schedules[sch.fieldKey] = sch;
+      return this._emit(sch.fieldKey, sch.label, oldTxt, newTxt, actor);
+    }
+
+    getSchedules(kind = null) {
+      return Object.values(this.schedules)
+        .filter((s) => !s.isEmpty && (!kind || s.kind === kind))
+        .sort((a, b) => (a.kind === b.kind ? a.roundNo - b.roundNo : a.kind === '배관' ? -1 : 1));
+    }
+
+    toJSON() {
+      return {
+        projectId: this.projectId,
+        majorGroup: this.majorGroup,
+        minorGroup: this.minorGroup,
+        name: this.name,
+        code: this.code,
+        costType: this.costType,
+        region: this.region,
+        status: this.status,
+        sortOrder: this.sortOrder,
+        stages: Object.fromEntries(Object.entries(this.stages).map(([k, v]) => [k, v.toJSON()])),
+        schedules: Object.fromEntries(Object.entries(this.schedules).map(([k, v]) => [k, v.toJSON()])),
+      };
+    }
+  }
+
+  class ProjectBoard {
+    constructor(projects = []) {
+      this._projects = [...projects].sort((a, b) => a.sortOrder - b.sortOrder);
+      this._reindex();
+    }
+    _reindex() { this._projects.forEach((p, i) => { p.sortOrder = i + 1; }); }
+    all() { return [...this._projects]; }
+    get(id) { return this._projects.find((p) => p.projectId === id) || null; }
+    add(project) { this._projects.push(project); this._reindex(); return project; }
+    moveUp(id) {
+      const i = this._projects.findIndex((p) => p.projectId === id);
+      if (i <= 0) return false;
+      [this._projects[i - 1], this._projects[i]] = [this._projects[i], this._projects[i - 1]];
+      this._reindex();
+      return true;
+    }
+    moveDown(id) {
+      const i = this._projects.findIndex((p) => p.projectId === id);
+      if (i === -1 || i >= this._projects.length - 1) return false;
+      [this._projects[i], this._projects[i + 1]] = [this._projects[i + 1], this._projects[i]];
+      this._reindex();
+      return true;
+    }
+    filter({ region = 'ALL', status = 'ALL', keyword = '', allowedIds = null } = {}) {
+      const kw = keyword.trim().toLowerCase();
+      const allow = allowedIds ? new Set(allowedIds) : null;
+      return new ProjectBoard(
+        this._projects.filter((p) => {
+          if (allow && !allow.has(p.projectId)) return false;
+          if (region !== 'ALL' && p.region !== region) return false;
+          if (status !== 'ALL' && p.status !== status) return false;
+          if (kw && !`${p.name} ${p.code} ${p.minorGroup}`.toLowerCase().includes(kw)) return false;
+          return true;
+        })
+      );
+    }
+    summary() {
+      const items = this._projects;
+      return {
+        total: items.length,
+        inProgress: items.filter((p) => p.isInProgress).length,
+        completed: items.filter((p) => p.isCompleted).length,
+        waiting: items.filter((p) => !p.isInProgress && !p.isCompleted).length,
+      };
+    }
+  }
+
+  class ProjectExporter {
+    static _esc(v) { return `"${String(v == null ? '' : v).replace(/"/g, '""')}"`; }
+
+    static toOutlookIcs(projects, region = 'ALL') {
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GasRelocationHub//Block1//KO', 'CALSCALE:GREGORIAN'];
+      projects.forEach((p) => {
+        if (region !== 'ALL' && p.region !== region) return;
+        p.getSchedules().forEach((sch) => {
+          if (!sch.startDate) return;
+          const endDt = new Date(`${sch.endDate || sch.startDate}T00:00:00Z`);
+          endDt.setUTCDate(endDt.getUTCDate() + 1);
+          const ds = sch.startDate.replace(/-/g, '');
+          const de = endDt.toISOString().slice(0, 10).replace(/-/g, '');
+          lines.push(
+            'BEGIN:VEVENT',
+            `UID:${p.projectId}-${sch.fieldKey}@gas-relocation-hub`,
+            `DTSTART;VALUE=DATE:${ds}`,
+            `DTEND;VALUE=DATE:${de}`,
+            `SUMMARY:[${p.region}/${sch.workType || '예정'}] ${p.name} (${sch.kind} ${sch.roundNo}차)`,
+            `DESCRIPTION:공사코드 ${p.code || '-'} / 구분 ${p.costType} / 상태 ${p.status}`,
+            'END:VEVENT'
+          );
+        });
+      });
+      lines.push('END:VCALENDAR');
+      return lines.join('\r\n');
+    }
+
+    static toTappingCsv(projects, region = 'ALL') {
+      const header = ['권역', '대구분', '소구분', '공사명', '공사코드', '진행상태', '연결차수', '시작일', '종료일', '구분'];
+      const out = [header.map(this._esc).join(',')];
+      projects.forEach((p) => {
+        if (region !== 'ALL' && p.region !== region) return;
+        p.getSchedules('연결').forEach((sch) => {
+          out.push([p.region, p.majorGroup, p.minorGroup, p.name, p.code, p.status, `연결 ${sch.roundNo}차`, sch.startDate, sch.endDate, sch.workType].map(this._esc).join(','));
+        });
+      });
+      return '\uFEFF' + out.join('\n');
+    }
+
+    static toFullCsv(projects) {
+      const header = ['번호', '대구분', '소구분', '공사명', '공사코드', '구분', '권역', '진행상태', ...DEFAULT_STAGES.map(([, g, , n]) => `${g}_${n}`), '배관1차_시작', '배관1차_종료', '배관1차_구분', '연결1차_시작', '연결1차_종료', '연결1차_구분'];
+      const out = [header.map(this._esc).join(',')];
+      projects.forEach((p, idx) => {
+        const p1 = p.schedules.pipe_1;
+        const c1 = p.schedules.conn_1;
+        const row = [
+          idx + 1, p.majorGroup, p.minorGroup, p.name, p.code, p.costType, p.region, p.status,
+          ...DEFAULT_STAGES.map(([code]) => (p.stages[code] ? p.stages[code].displayText : '')),
+          p1 ? p1.startDate : '', p1 ? p1.endDate : '', p1 ? p1.workType : '',
+          c1 ? c1.startDate : '', c1 ? c1.endDate : '', c1 ? c1.workType : '',
+        ];
+        out.push(row.map(this._esc).join(','));
+      });
+      return '\uFEFF' + out.join('\n');
+    }
+  }
+
+  class LocalProjectRepository {
+    constructor(storageKey = 'gas_relocation_hub_v1') {
+      this.storageKey = storageKey;
+    }
+    load() {
+      try {
+        const raw = localStorage.getItem(this.storageKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return {
+          board: new ProjectBoard((parsed.projects || []).map((p) => new Project(p))),
+          files: parsed.files || [],
+          memos: parsed.memos || [],
+          logs: parsed.logs || [],
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+    save(board, files, memos, logs) {
+      try {
+        localStorage.setItem(this.storageKey, JSON.stringify({
+          projects: board.all().map((p) => p.toJSON()),
+          files,
+          memos,
+          logs: logs.slice(0, 100),
+        }));
+      } catch (_) {}
+    }
+    reset() {
+      localStorage.removeItem(this.storageKey);
+    }
+  }
+
+  function createSampleData() {
+    const samples = [
+      new Project({
+        projectId: 'P1', majorGroup: '2. 서울(대규모)', minorGroup: '1) 샘플 A구역 정비사업',
+        name: '샘플 A구역 본관 이설공사', code: 'EX-26-001', region: '서울', costType: '수탁', status: '공사진행', sortOrder: 1,
+        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료', l_app: '완료', l_ok: '완료', d_des: { status: '완료', fileCount: 2 }, d_cp: '완료', d_con: '완료', d_mat: '진행', d_bp: { status: '완료', fileCount: 1 }, d_chk: '진행' },
+        schedules: {
+          pipe_1: { kind: '배관', roundNo: 1, startDate: '2026-12-10', endDate: '2026-12-14', workType: '주/확정' },
+          conn_1: { kind: '연결', roundNo: 1, startDate: '2026-12-28', endDate: '2026-12-29', workType: '야/신청' },
+        },
+      }),
+      new Project({
+        projectId: 'P2', majorGroup: '2. 서울(대규모)', minorGroup: '1) 샘플 A구역 정비사업',
+        name: '샘플 A구역 공급관 이설공사', code: 'EX-26-002', region: '서울', costType: '수탁', status: '공사준비', sortOrder: 2,
+        stages: { p_doc: '완료', p_coop: '완료', p_plan: '진행', l_app: '요청', d_des: { status: '진행', fileCount: 1 }, d_cp: '진행', d_con: '요청' },
+        schedules: {
+          pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-05', endDate: '2027-01-09', workType: '주·예정' },
+          conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-18', endDate: '2027-01-19', workType: '주/신청' },
+        },
+      }),
+      new Project({
+        projectId: 'P3', majorGroup: '2. 서울(대규모)', minorGroup: '1) 샘플 A구역 정비사업',
+        name: '샘플 A구역 정압기 이설공사', code: 'EX-26-003', region: '서울', costType: '수탁', status: '접수', sortOrder: 3,
+        stages: { p_doc: '진행', p_coop: '요청', d_des: '요청' },
+        schedules: {
+          pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-20', endDate: '2027-01-25', workType: '야·예정' },
+          conn_1: { kind: '연결', roundNo: 1, startDate: '2027-02-02', endDate: '2027-02-03', workType: '주·예정' },
+        },
+      }),
+      new Project({
+        projectId: 'P4', majorGroup: '3. 경기(대규모)', minorGroup: '1) 샘플 B도로 확장사업',
+        name: '샘플 B도로 공급관 이설공사', code: 'EX-26-004', region: '경기', costType: '수탁', status: '공사진행', sortOrder: 4,
+        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '진행', l_app: '완료', l_ok: '진행', d_des: '완료', d_cp: '완료', d_con: '완료', d_mat: '진행' },
+        schedules: {
+          pipe_1: { kind: '배관', roundNo: 1, startDate: '2026-12-18', endDate: '2026-12-24', workType: '야/확정' },
+          pipe_2: { kind: '배관', roundNo: 2, startDate: '2027-01-04', endDate: '2027-01-08', workType: '주·예정' },
+          conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-15', endDate: '2027-01-16', workType: '야/신청' },
+        },
+      }),
+      new Project({
+        projectId: 'P5', majorGroup: '3. 경기(대규모)', minorGroup: '1) 샘플 B도로 확장사업',
+        name: '샘플 B도로 인입관 철거공사', code: 'EX-26-005', region: '경기', costType: '비수탁', status: '공사완료', sortOrder: 5,
+        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료', p_end_rpt: '완료', l_app: '완료', l_ok: '완료', l_done: '진행', d_des: '완료', d_con: '완료', d_chk: '완료', d_gis: '진행' },
+        schedules: {
+          pipe_1: { kind: '배관', roundNo: 1, startDate: '2026-11-02', endDate: '2026-11-06', workType: '주/완료' },
+          conn_1: { kind: '연결', roundNo: 1, startDate: '2026-11-10', endDate: '2026-11-10', workType: '주/완료' },
+        },
+      }),
+      new Project({
+        projectId: 'P6', majorGroup: '4. 소규모', minorGroup: '1) 서울 소규모',
+        name: '샘플 C단지 인입관 이설', code: 'EX-26-006', region: '서울', costType: '보수', status: '접수', sortOrder: 6,
+        stages: { p_doc: '요청' },
+        schedules: {
+          conn_1: { kind: '연결', roundNo: 1, startDate: '2027-02-10', endDate: '2027-02-10', workType: '주·예정' },
+        },
+      }),
+    ];
+
+    const files = [
+      { id: 'F1', pid: 'P1', stage: '품의', name: '내부_품의서_금액포함.pdf', scope: 'INTERNAL', by: '담당부서', date: '26.12.02' },
+      { id: 'F2', pid: 'P1', stage: '설계', name: 'A구역_본관_시공도면_확정.pdf', scope: 'SHARED', by: '설계협력사', date: '26.12.05' },
+      { id: 'F3', pid: 'P1', stage: '안전', name: '위험작업신청서_1차.pdf', scope: 'SHARED', by: '협력사(가상)', date: '26.12.20' },
+      { id: 'F4', pid: 'P2', stage: '설계', name: '공급관_내부검토메모.xlsx', scope: 'INTERNAL', by: '담당부서', date: '26.12.11' },
+      { id: 'F5', pid: 'P4', stage: '인허가', name: '도로굴착허가서_B도로.pdf', scope: 'SHARED', by: '인허가담당', date: '26.12.14' },
+      { id: 'F6', pid: 'P5', stage: '준공', name: 'B도로_철거_준공도.dwg', scope: 'SHARED', by: '협력사(가상)', date: '26.11.18' },
+    ];
+
+    const memos = [
+      { pid: 'P1', scope: 'SHARED', author: '담당부서', text: '@연결파트 12/28 야간 연결 일정 협의 중', at: '12/25 14:10' },
+      { pid: 'P1', scope: 'INTERNAL', author: '기술검토', text: '바이패스 관경 내부 검토 완료', at: '12/24 10:30' },
+      { pid: 'P3', scope: 'INTERNAL', author: '담당부서', text: '정압기 부지 인계 시점 협의 예정', at: '12/23 16:00' },
+    ];
+
+    const logs = [
+      { at: '12/26 09:40', dir: '사외→사내', pid: 'P1', pname: '샘플 A구역 본관 이설공사', item: '위험작업신청서_1차.pdf', ok: true, reason: '허용 서류 · 자동 통과' },
+      { at: '12/26 09:15', dir: '실시간 공유', pid: 'P1', pname: '샘플 A구역 본관 이설공사', item: '연결 1차: 야·예정 → 야/신청', ok: true, reason: '일정 협의 실시간 공유' },
+      { at: '12/25 16:20', dir: '사내→사외', pid: 'P1', pname: '샘플 A구역 본관 이설공사', item: '내부_품의서_금액포함.pdf', ok: false, reason: '사내용 기밀 자동 차단' },
+    ];
+
+    return { board: new ProjectBoard(samples), files, memos, logs };
+  }
+
+  global.ProjectBlock = {
+    PROJECT_STATUSES,
+    STAGE_STATUSES,
+    WORK_TYPES,
+    DEFAULT_STAGES,
+    normalizeDate,
+    shortDate,
+    StageCell,
+    WorkSchedule,
+    Project,
+    ProjectBoard,
+    ProjectExporter,
+    LocalProjectRepository,
+    createSampleData,
+  };
+})(window);
