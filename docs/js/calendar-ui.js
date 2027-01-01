@@ -1,26 +1,27 @@
 /**
- * My Glass App OS — 스마트 다크 글래스 캘린더 UI 컨트롤러 (calendar-ui.js)
+ * My Glass App OS — 노조 집행부 앱(v2.38.1) 방식 스마트 월간 캘린더 컨트롤러 (calendar-ui.js)
  *
- * 지원 기능:
- * - 단일 반투명 글래스 1겹 구조 (중첩 패널 없음, 얇은 구분선 + 고밀도 글래스 오버레이)
- * - 대한민국 법정 공휴일 · 대체공휴일 자동 표시 (기념일 제외, 빨간 날짜 + 셀 라벨 + 상세 배지 + 중복 제거)
- * - 5가지 뷰: 월(month), 주(week), 3일(three_day), 일(day), 일정(agenda)
- * - 자동 줄바꿈(word-break: keep-all) + 확대/줄이기(70%~180% 버튼 + 두 손가락 핀치 + Ctrl+휠)
- * - 필터 활성 시 원클릭 '전체보기' 초기화 배너 + 좌우 스와이프 이동 + 공정표 양방향 동기화
+ * 핵심 운영방식:
+ * - 주(Week) 단위 2레이어 오버레이 그리드 + 다일 연속 가로 바 (grid-column span + cont-left/cont-right)
+ * - 모바일 기본(1.0x) 빈 줄 세로 자동 병합(2~3줄) · 확대/PC 화면 단어 단위 최대 4줄 자동 줄바꿈 + 초과 시 +N
+ * - 물리 폭 확대/축소 (calScrollInner width: calc(scale * 100%)) + 두 손가락 핀치 줌 + 100% 시 1손가락 좌우 스와이프 월 이동(슬라이드 애니메이션)
+ * - 상단 1줄 구분 필터 칩(건수 배지) + 공사별 선택 드롭다운 + 원클릭 '전체보기' 초기화 배너 + '+ 일정 등록'
+ * - PC 2단(좌 달력 / 우 목록) · 모바일 1단 스택 + '월간목록(오늘 기준 D-Day 배지)' ↔ '선택일(공휴일 배지 · 수정/복제/삭제/공사상세)'
+ * - 대한민국 법정 공휴일·대체공휴일 1줄 헤더 표기 + 공정표(배관/연결 1~5차) 실시간 양방향 동기화
  * - UI 컬러 이모티콘 0개: Apple SF 단색 라인 SVG(.sf-ico) 전용
  */
 (function (global) {
   'use strict';
 
   const DOW_KO = ['일', '월', '화', '수', '목', '금', '토'];
-  const VIEW_LABELS = {
-    agenda: '일정',
-    day: '일',
-    three_day: '3일',
-    week: '주',
-    month: '월',
+  const CAT_ORDER = ['seoul_conn', 'gg_conn', 'seoul_pipe', 'gg_pipe', 'meeting'];
+  const CAT_SHORT = {
+    seoul_pipe: '서울·배관',
+    seoul_conn: '서울·연결',
+    gg_pipe: '경기·배관',
+    gg_conn: '경기·연결',
+    meeting: '협의·회의',
   };
-  const ZOOM_STORAGE_KEY = 'gas_relocation_gcal_zoom_v1';
 
   function clamp(val, min, max) {
     return Math.min(max, Math.max(min, val));
@@ -30,23 +31,30 @@
     return global.GlassKit ? global.GlassKit.ico(name) : '';
   }
 
-  function timeToMin(hhmm) {
-    if (!hhmm || !hhmm.includes(':')) return 9 * 60;
-    const [h, m] = hhmm.split(':').map(Number);
-    return (h || 0) * 60 + (m || 0);
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
-  function formatHourKo(h) {
-    if (h === 0) return '';
-    if (h < 12) return `오전 ${h}시`;
-    if (h === 12) return '오후 12시';
-    return `오후 ${h - 12}시`;
+  function formatShortHoliday(name, expanded) {
+    if (!name) return '';
+    if (expanded) return name;
+    if (name === '대체공휴일') return '대체';
+    if (name === '임시공휴일') return '임시';
+    if (name === '부처님오신날') return '석가탄신';
+    if (name === '대통령선거') return '대선';
+    if (name === '국회의원선거') return '총선';
+    if (name.endsWith(' 연휴')) return name.replace(' 연휴', '');
+    return name;
   }
 
   function formatDateKo(iso) {
     if (!iso) return '';
     const d = global.CalendarBlock.parseIsoDate(iso);
-    return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW_KO[d.getDay()]})`;
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW_KO[d.getDay()]})`;
   }
 
   class GoogleCalendarUI {
@@ -65,39 +73,17 @@
 
       const now = new Date();
       this.todayIso = global.CalendarBlock.toIsoDate(now);
-      this.view = 'month';
-      this.anchorIso = this.todayIso;
+      this.year = now.getFullYear();
+      this.month = now.getMonth() + 1; // 1~12
       this.selectedIso = this.todayIso;
-      this.miniOpen = false;
-      this.drawerOpen = false;
-      this.searchOpen = false;
-      this.searchQuery = '';
-      this.detailEvent = null;
+      this.catFilter = 'ALL';          // 'ALL' | 'seoul_pipe' | 'seoul_conn' | 'gg_pipe' | 'gg_conn' | 'meeting'
+      this.projectFilter = 'ALL';      // 'ALL' | projectId
+      this.listView = 'month';         // 'month' | 'day'
+      this.zoomScale = 1.0;            // 1.0 ~ 2.6
+      this.slideDir = '';              // '' | 'left' | 'right'
       this.editorState = null;
 
-      let savedZoom = 1.0;
-      try {
-        const z = parseFloat(localStorage.getItem(ZOOM_STORAGE_KEY));
-        if (!Number.isNaN(z)) savedZoom = clamp(z, 0.7, 1.8);
-      } catch (_) {}
-      this.zoom = savedZoom;
-
-      this._touchStartX = null;
-      this._touchStartY = null;
-      this._pinchStartDist = null;
-      this._pinchStartZoom = 1.0;
-      this._scrolledTimeline = false;
-
       this._injectStyles();
-    }
-
-    setZoom(nextZoom, showFeedback = false) {
-      const rounded = Math.round(clamp(nextZoom, 0.7, 1.8) * 10) / 10;
-      if (rounded === this.zoom) return;
-      this.zoom = rounded;
-      try { localStorage.setItem(ZOOM_STORAGE_KEY, String(this.zoom)); } catch (_) {}
-      this.render();
-      if (showFeedback) this.toast(`캘린더 확대: ${Math.round(this.zoom * 100)}%`);
     }
 
     _injectStyles() {
@@ -105,356 +91,422 @@
       const st = document.createElement('style');
       st.id = 'gcal-styles';
       st.textContent = `
-        .gcal {
-          display:flex; flex-direction:column; height:100%;
-          background:transparent; color:var(--text, #f5f5f7);
-          position:relative; overflow:hidden;
-          font-family:inherit;
+        /* ==================== 노조 집행부 앱(v2.38.1) 이식 스마트 글래스 캘린더 ==================== */
+        .ucal {
+          flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+          padding: 12px 14px calc(94px + env(safe-area-inset-bottom));
+          display: flex; flex-direction: column; gap: 14px;
+          color: var(--text, #f5f5f7);
         }
-        .gcal * { box-sizing:border-box; }
+        html.mode-desktop .ucal { padding: 16px 20px 24px; gap: 16px; }
+        html.mode-portrait .ucal { padding: 10px 8px calc(94px + env(safe-area-inset-bottom)); gap: 12px; }
+        .ucal * { box-sizing: border-box; }
 
-        /* Top Bar (투명 + 얇은 하단 구분선) */
-        .gcal-top {
-          flex-shrink:0; min-height:48px; padding:6px 12px;
-          display:flex; align-items:center; gap:6px;
-          border-bottom:1px solid rgba(255,255,255,0.10);
-          background:rgba(10,15,28,0.28);
-          user-select:none; overflow-x:auto; scrollbar-width:none;
+        /* 상단 1줄 툴바: 카테고리 필터 칩 + 공사 선택 + 등록 버튼 */
+        .ucal-toolbar {
+          display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+          gap: 8px;
         }
-        .gcal-top::-webkit-scrollbar { display:none; }
-        .gcal-icon-btn {
-          width:34px; height:34px; border-radius:10px; border:1px solid transparent;
-          background:transparent; display:inline-flex; align-items:center; justify-content:center;
-          cursor:pointer; color:#cbd5e1; font-size:15px; flex-shrink:0;
-          transition:background 0.14s, color 0.14s, border-color 0.14s;
+        .ucal-chips {
+          display: flex; align-items: center; gap: 6px;
+          overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; flex: 1; min-width: 0;
         }
-        .gcal-icon-btn:hover { background:rgba(255,255,255,0.09); color:#f5f5f7; border-color:rgba(255,255,255,0.12); }
-        .gcal-month-btn {
-          border:1px solid transparent; background:transparent; padding:5px 8px; border-radius:10px;
-          font-size:15.5px; font-weight:700; color:#f5f5f7; cursor:pointer;
-          display:inline-flex; align-items:center; gap:4px; white-space:nowrap; flex-shrink:0;
+        .ucal-chips::-webkit-scrollbar { display: none; }
+        .cal-filter-chip {
+          display: inline-flex; align-items: center; gap: 5px;
+          padding: 6px 10px; border-radius: 999px;
+          border: 1px solid rgba(255,255,255,0.14);
+          background: rgba(255,255,255,0.06);
+          color: #cbd5e1; font-size: 11.5px; font-weight: 600;
+          cursor: pointer; white-space: nowrap; flex-shrink: 0;
+          transition: background 0.14s, border-color 0.14s, color 0.14s;
         }
-        .gcal-month-btn:hover { background:rgba(255,255,255,0.08); }
-        .gcal-today-box {
-          width:22px; height:22px; border:1.8px solid #34d399; border-radius:6px; border-top-width:4px;
-          display:inline-flex; align-items:center; justify-content:center;
-          font-size:10.5px; font-weight:800; color:#34d399; line-height:1;
+        .cal-filter-chip:hover { background: rgba(255,255,255,0.12); color: #f5f5f7; }
+        .cal-filter-chip.is-active {
+          background: rgba(16,185,129,0.22);
+          border-color: rgba(52,211,153,0.58);
+          color: #34d399; font-weight: 700;
         }
-        .gcal-vseg {
-          display:inline-flex; padding:2px; border-radius:10px;
-          border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.06);
-          gap:2px; flex-shrink:0;
-        }
-        .gcal-vseg button {
-          border:none; background:transparent; padding:4px 9px; border-radius:8px;
-          font-size:11.5px; font-weight:600; color:#a3b0c2; cursor:pointer; white-space:nowrap;
-        }
-        .gcal-vseg button.active {
-          background:rgba(16,185,129,0.22); color:#34d399;
-          box-shadow:inset 0 0 0 1px rgba(52,211,153,0.45);
-        }
+        .cal-filter-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+        .cal-filter-cnt { font-size: 10.5px; opacity: 0.78; font-variant-numeric: tabular-nums; }
+        .cal-filter-chip.is-active .cal-filter-cnt { color: #a7f3d0; opacity: 1; }
 
-        /* Zoom Pill */
-        .gcal-zoom {
-          display:inline-flex; align-items:center;
-          border:1px solid rgba(255,255,255,0.14); border-radius:999px;
-          background:rgba(255,255,255,0.06); padding:1px; flex-shrink:0;
+        .ucal-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+        .ucal-proj-sel {
+          height: 33px; padding: 0 10px; border-radius: 10px; max-width: 170px;
+          border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.07);
+          color: #f5f5f7; font-size: 11.5px; font-weight: 600; outline: none; cursor: pointer;
         }
-        .gcal-zoom button {
-          border:none; background:transparent; height:26px; min-width:26px; padding:0 5px;
-          border-radius:999px; font-size:12px; font-weight:700; color:#e2e8f0; cursor:pointer;
-          display:inline-flex; align-items:center; justify-content:center;
-        }
-        .gcal-zoom button:hover { background:rgba(255,255,255,0.12); }
-        .gcal-zoom .z-pct { font-size:11px; font-weight:700; color:#34d399; min-width:38px; font-variant-numeric:tabular-nums; }
+        .ucal-proj-sel option { background: #0f172a; color: #f5f5f7; }
 
-        .gcal-search-bar {
-          flex-shrink:0; padding:8px 14px; border-bottom:1px solid rgba(255,255,255,0.09);
-          background:rgba(10,15,28,0.45); display:flex; gap:8px; align-items:center;
+        /* 필터 활성 시 원클릭 전체보기 배너 */
+        .cal-active-filter-bar {
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
+          padding: 7px 12px; border-radius: 12px;
+          background: rgba(16,185,129,0.14);
+          border: 1px solid rgba(52,211,153,0.36);
+          color: #a7f3d0; font-size: 12px; font-weight: 600;
         }
-        .gcal-search-bar input {
-          flex:1; border:1px solid rgba(255,255,255,0.16); border-radius:999px;
-          padding:6px 12px; background:rgba(255,255,255,0.07); color:#f5f5f7; font-size:12.5px; outline:none;
+        .cal-filter-reset-btn {
+          border: 1px solid rgba(52,211,153,0.52); background: rgba(16,185,129,0.24);
+          color: #34d399; padding: 4px 10px; border-radius: 999px;
+          font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
         }
-        .gcal-search-bar input:focus { border-color:#34d399; }
+        .cal-filter-reset-btn:hover { background: #10b981; color: #04130d; }
 
-        /* Active Filter Reset Banner */
-        .gcal-filter-banner {
-          flex-shrink:0; padding:6px 14px; border-bottom:1px solid rgba(52,211,153,0.22);
-          background:rgba(16,185,129,0.12); color:#a7f3d0;
-          display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; font-weight:600;
+        /* PC 2단 / 모바일 1단 레이아웃 (중첩 패널 금지: 내부는 투명 + 구분선) */
+        .ucal-layout {
+          display: flex; flex-direction: column; gap: 20px;
         }
-        .gcal-filter-banner button {
-          border:1px solid rgba(52,211,153,0.45); background:rgba(16,185,129,0.20); color:#34d399;
-          padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; cursor:pointer;
+        html.mode-desktop .ucal-layout {
+          display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 0.9fr);
+          gap: 24px; align-items: start;
         }
 
-        /* Expandable Mini Month Calendar */
-        .gcal-mini {
-          flex-shrink:0; padding:10px 16px 12px;
-          border-bottom:1px solid rgba(255,255,255,0.12);
-          background:rgba(10,15,28,0.78);
-          backdrop-filter:saturate(180%) blur(22px); -webkit-backdrop-filter:saturate(180%) blur(22px);
+        /* 달력 상단 컨트롤 헤더 */
+        .ucal-head {
+          display: flex; align-items: center; justify-content: space-between;
+          gap: 8px; flex-wrap: wrap; margin-bottom: 8px; padding: 0 2px;
         }
-        .gcal-mini-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-size:13px; font-weight:700; color:#f5f5f7; }
-        .gcal-mini-grid { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; gap:2px; font-size:12px; }
-        .gcal-mini-dow { color:#a3b0c2; font-size:11px; padding:3px 0; font-weight:600; }
-        .gcal-mini-day {
-          height:28px; width:28px; margin:0 auto; border-radius:999px; border:none;
-          background:transparent; cursor:pointer; font-size:12px; color:#e2e8f0;
-          display:flex; align-items:center; justify-content:center; position:relative;
+        .ucal-month-title {
+          font-size: 17px; font-weight: 800; color: #f5f5f7; letter-spacing: -0.02em;
+          min-width: 102px; text-align: center; font-variant-numeric: tabular-nums;
         }
-        .gcal-mini-day.out { color:#475569; }
-        .gcal-mini-day.hol { color:#f87171; font-weight:700; }
-        .gcal-mini-day.today { background:#10b981; color:#042f2e; font-weight:800; }
-        .gcal-mini-day.sel:not(.today) { background:rgba(52,211,153,0.24); color:#34d399; font-weight:700; }
-        .gcal-mini-dot { position:absolute; bottom:2px; width:4px; height:4px; border-radius:99px; background:#34d399; }
-        .gcal-mini-day.today .gcal-mini-dot { background:#042f2e; }
 
-        /* Month View (Compact gaps + KR Holidays + Auto-Wrap) */
-        .gcal-month-wrap { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
-        .gcal-dow-row {
-          flex-shrink:0; display:grid; grid-template-columns:repeat(7,1fr);
-          border-bottom:1px solid rgba(255,255,255,0.10);
-          text-align:center; font-size:11px; font-weight:700; color:#a3b0c2; padding:6px 0;
+        /* 물리 폭 핀치 확대/좌우 스크롤 래퍼 */
+        .cal-scroll-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+        .ucal-cal-box.cal-zoom .cal-scroll-wrap { touch-action: pan-x pan-y; padding-bottom: 6px; }
+        .cal-scroll-inner { width: calc(var(--cal-zoom-scale, 1) * 100%); transition: width 0.08s ease-out; }
+        .ucal-cal-box.cal-pinching .cal-scroll-inner { transition: none; }
+        .cal-zoom-hint {
+          margin: 0 0 8px; padding: 6px 10px; border-radius: 10px;
+          background: rgba(16,185,129,0.12); border: 1px dashed rgba(52,211,153,0.42);
+          color: #a7f3d0; font-size: 11px; font-weight: 600; text-align: center;
         }
-        .gcal-dow-row span:first-child { color:#f87171; }
-        .gcal-dow-row span:last-child { color:#38bdf8; }
-        .gcal-month-scroll { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
-        .gcal-month-grid {
-          display:grid; grid-template-columns:repeat(7, minmax(0, 1fr));
-          grid-auto-rows:minmax(var(--gcal-cell-h, 82px), auto);
-        }
-        .gcal-cell {
-          border-right:1px solid rgba(255,255,255,0.08);
-          border-bottom:1px solid rgba(255,255,255,0.08);
-          padding:3px 2px 4px; display:flex; flex-direction:column; gap:2px;
-          min-width:0; cursor:pointer; background:transparent;
-          transition:background 0.12s;
-        }
-        .gcal-cell:hover { background:rgba(255,255,255,0.03); }
-        .gcal-cell:nth-child(7n) { border-right:none; }
-        .gcal-cell.sel { background:rgba(52,211,153,0.09); box-shadow:inset 0 0 0 1px rgba(52,211,153,0.34); }
-        .gcal-cell-top { display:flex; align-items:center; justify-content:center; gap:2px; flex-wrap:wrap; margin-bottom:1px; }
-        .gcal-day-num {
-          min-width:21px; height:21px; padding:0 4px; border-radius:999px;
-          display:inline-flex; align-items:center; justify-content:center;
-          font-size:calc(11px * var(--gcal-zoom, 1)); font-weight:700; color:#e2e8f0; flex-shrink:0;
-        }
-        .gcal-cell.out .gcal-day-num { color:#475569; }
-        .gcal-cell.sun:not(.out) .gcal-day-num,
-        .gcal-cell.hol:not(.out) .gcal-day-num { color:#f87171; }
-        .gcal-cell.sat:not(.out):not(.hol) .gcal-day-num { color:#38bdf8; }
-        .gcal-day-num.today { background:#34d399 !important; color:#042f2e !important; font-weight:800; }
-        .gcal-hol-tag {
-          font-size:calc(9.5px * var(--gcal-zoom, 1)); font-weight:700; color:#f87171;
-          line-height:1.15; text-align:center; white-space:normal; word-break:keep-all;
-        }
-        .gcal-cell.out .gcal-hol-tag { opacity:0.45; }
 
-        /* Wrapped readable event pill */
-        .gcal-pill {
-          border-radius:5px; padding:2px 4px;
-          font-size:calc(10.5px * var(--gcal-zoom, 1)); font-weight:700; color:#ffffff;
-          white-space:normal; word-break:keep-all; overflow-wrap:anywhere;
-          line-height:1.25; cursor:pointer; flex-shrink:0;
-          box-shadow:inset 0 0 0 1px rgba(255,255,255,0.14);
+        /* 구글·노조 스타일 월간 격자 셸 */
+        .cal-gcal-shell {
+          border: 1px solid rgba(255,255,255,0.12);
+          border-radius: 14px;
+          overflow: hidden;
+          background: rgba(8, 13, 24, 0.34);
         }
-        .gcal-pill.cont-l { border-top-left-radius:0; border-bottom-left-radius:0; margin-left:-2px; }
-        .gcal-pill.cont-r { border-top-right-radius:0; border-bottom-right-radius:0; margin-right:-2px; }
+        .cal-weekdays {
+          display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+          text-align: center; font-size: 11px; font-weight: 700; color: #94a3b8;
+          padding: 6px 0 5px;
+          background: rgba(255,255,255,0.04);
+          border-bottom: 1px solid rgba(255,255,255,0.09);
+        }
+        .cal-gcal-body {
+          display: flex; flex-direction: column;
+          will-change: transform;
+          transition: transform 0.16s ease-out;
+        }
+        .cal-gcal-body.is-swiping { transition: none; }
+        @keyframes calSlideLeft  { from { opacity: 0.55; transform: translateX(26px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes calSlideRight { from { opacity: 0.55; transform: translateX(-26px); } to { opacity: 1; transform: translateX(0); } }
+        .cal-gcal-body.slide-left  { animation: calSlideLeft 0.18s ease-out; }
+        .cal-gcal-body.slide-right { animation: calSlideRight 0.18s ease-out; }
 
-        /* Selected Day Bottom Strip (평탄화된 구분선 리스트) */
-        .gcal-day-strip {
-          flex-shrink:0; max-height:200px; overflow-y:auto;
-          border-top:1px solid rgba(255,255,255,0.12);
-          background:rgba(10,15,28,0.42);
-          padding:10px 16px calc(86px + env(safe-area-inset-bottom));
-          display:flex; flex-direction:column; gap:6px;
+        /* 주(Week) 단위 2레이어 오버레이 행 */
+        .cal-week {
+          position: relative;
+          display: grid;
+          grid-template-columns: repeat(7, minmax(0, 1fr));
+          border-bottom: 1px solid rgba(255,255,255,0.08);
         }
-        html.mode-desktop .gcal-day-strip { padding-bottom:14px; }
-        .gcal-strip-hd { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; font-weight:700; color:#f5f5f7; }
-        .gcal-hol-badge {
-          display:inline-flex; align-items:center; gap:4px;
-          padding:2px 8px; border-radius:999px;
-          background:rgba(248,113,113,0.18); border:1px solid rgba(248,113,113,0.42);
-          color:#fca5a5; font-size:11px; font-weight:700;
+        .cal-week:last-child { border-bottom: none; }
+        .cal-week-bg {
+          grid-row: 1; grid-column: 1 / -1;
+          display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
         }
-        .gcal-strip-item {
-          display:flex; align-items:flex-start; gap:10px;
-          padding:8px 4px; border-bottom:1px solid rgba(255,255,255,0.08);
-          cursor:pointer; transition:background 0.12s;
+        .cal-day-cell {
+          min-height: 76px;
+          padding: 3px 1px 4px;
+          border: 0;
+          border-right: 1px solid rgba(255,255,255,0.07);
+          background: transparent;
+          color: #dce5f0;
+          display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+          cursor: pointer; position: relative; font-family: inherit;
+          transition: background 0.12s ease;
         }
-        .gcal-strip-item:last-child { border-bottom:none; }
-        .gcal-strip-item:hover { background:rgba(255,255,255,0.05); }
-        .gcal-strip-bar { width:3px; align-self:stretch; border-radius:4px; flex-shrink:0; }
+        .cal-day-cell:last-child { border-right: none; }
+        .cal-day-cell:hover { background: rgba(255,255,255,0.04); }
+        .cal-day-cell.is-out { opacity: 0.34; background: rgba(0,0,0,0.16); }
+        .cal-day-cell.sun .cal-day-num,
+        .cal-day-cell.is-holiday .cal-day-num { color: #f87171 !important; font-weight: 800; }
+        .cal-day-cell.sat:not(.is-holiday) .cal-day-num { color: #38bdf8; }
 
-        /* Time Grid View (Day / 3-Day / Week) */
-        .gcal-tg-wrap { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
-        .gcal-tg-header { flex-shrink:0; display:grid; border-bottom:1px solid rgba(255,255,255,0.10); }
-        .gcal-tg-allday { flex-shrink:0; display:grid; border-bottom:1px solid rgba(255,255,255,0.10); background:rgba(255,255,255,0.02); min-height:28px; max-height:110px; overflow-y:auto; }
-        .gcal-tg-gutter { font-size:10px; color:#a3b0c2; text-align:right; padding:4px 6px 0 0; border-right:1px solid rgba(255,255,255,0.08); }
-        .gcal-tg-dcol-hd { text-align:center; padding:5px 2px; border-right:1px solid rgba(255,255,255,0.06); cursor:pointer; }
-        .gcal-tg-dcol-hd .dow { font-size:11px; color:#a3b0c2; font-weight:600; }
-        .gcal-tg-dcol-hd .num { width:26px; height:26px; margin:2px auto 0; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; color:#f5f5f7; }
-        .gcal-tg-dcol-hd.hol .dow, .gcal-tg-dcol-hd.hol .num { color:#f87171; }
-        .gcal-tg-dcol-hd.today .dow { color:#34d399; }
-        .gcal-tg-dcol-hd.today .num { background:#34d399; color:#042f2e; font-weight:800; }
-        .gcal-tg-scroll { flex:1; overflow-y:auto; position:relative; -webkit-overflow-scrolling:touch; padding-bottom:92px; }
-        html.mode-desktop .gcal-tg-scroll { padding-bottom:24px; }
-        .gcal-tg-body { display:grid; position:relative; }
-        .gcal-hours-col { position:relative; border-right:1px solid rgba(255,255,255,0.10); }
-        .gcal-hour-lbl { position:absolute; left:0; right:6px; text-align:right; font-size:10px; color:#a3b0c2; transform:translateY(-6px); }
-        .gcal-day-col { position:relative; border-right:1px solid rgba(255,255,255,0.07); }
-        .gcal-hour-slot { border-bottom:1px solid rgba(255,255,255,0.05); cursor:pointer; }
-        .gcal-hour-slot:hover { background:rgba(52,211,153,0.06); }
-        .gcal-tevent {
-          position:absolute; left:2px; right:3px; border-radius:6px; padding:3px 5px;
-          font-size:calc(11px * var(--gcal-zoom, 1)); font-weight:700; color:#fff;
-          overflow:hidden; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.34); z-index:4;
-          line-height:1.26; white-space:normal; word-break:keep-all; overflow-wrap:anywhere;
+        .cal-day-head {
+          display: flex; align-items: center; justify-content: center;
+          gap: 2px; width: 100%; height: 21px; padding: 0 2px; overflow: hidden;
         }
-        .gcal-now-line { position:absolute; left:0; right:0; height:2px; background:#f87171; z-index:8; pointer-events:none; }
-        .gcal-now-dot { position:absolute; left:-4px; top:-4px; width:10px; height:10px; border-radius:99px; background:#f87171; }
+        .cal-day-num {
+          width: 20px; height: 20px; line-height: 20px;
+          border-radius: 999px; font-size: 11px; font-weight: 800;
+          text-align: center; font-variant-numeric: tabular-nums; flex-shrink: 0;
+        }
+        .cal-hol-label {
+          font-size: 9px; font-weight: 700; color: #fca5a5; line-height: 1.1;
+          max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis;
+          white-space: nowrap; letter-spacing: -0.35px;
+        }
+        .cal-day-cell.today .cal-day-num {
+          background: #34d399; color: #04130a !important; font-weight: 900;
+          box-shadow: 0 0 8px rgba(52,211,153,0.45);
+        }
+        .cal-day-cell.selected {
+          background: rgba(52,211,153,0.13);
+          box-shadow: inset 0 0 0 1.5px rgba(52,211,153,0.82);
+        }
+        .cal-day-cell.selected .cal-day-num { color: #a7f3d0; font-weight: 900; }
+        .cal-day-cell.today.selected .cal-day-num { color: #04130a !important; }
 
-        /* Agenda View */
-        .gcal-agenda { flex:1; overflow-y:auto; padding:0 0 96px; -webkit-overflow-scrolling:touch; }
-        html.mode-desktop .gcal-agenda { padding-bottom:24px; }
-        .gcal-ag-month {
-          position:sticky; top:0; z-index:5; padding:10px 16px;
-          font-size:calc(14px * var(--gcal-zoom, 1)); font-weight:700; color:#34d399;
-          background:rgba(10,15,28,0.82); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
-          border-bottom:1px solid rgba(255,255,255,0.10);
+        /* 연속 가로 바 레이어 */
+        .cal-week-events {
+          grid-row: 1; grid-column: 1 / -1;
+          padding: 25px 0 3px;
+          display: grid;
+          grid-template-columns: repeat(7, minmax(0, 1fr));
+          grid-template-rows: repeat(3, 16px);
+          grid-auto-rows: 16px;
+          row-gap: 1.5px; column-gap: 0;
+          pointer-events: none; z-index: 2; align-content: start;
         }
-        .gcal-ag-row { display:grid; grid-template-columns:56px 1fr; gap:10px; padding:10px 16px; border-bottom:1px solid rgba(255,255,255,0.08); }
-        .gcal-ag-date { text-align:center; }
-        .gcal-ag-date .dow { font-size:11px; color:#a3b0c2; font-weight:600; }
-        .gcal-ag-date .num { width:30px; height:30px; margin:2px auto 0; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:700; color:#f5f5f7; }
-        .gcal-ag-date.hol .dow, .gcal-ag-date.hol .num { color:#f87171; }
-        .gcal-ag-date.today .dow { color:#34d399; }
-        .gcal-ag-date.today .num { background:#34d399; color:#042f2e; font-weight:800; }
-        .gcal-ag-ev {
-          border-radius:10px; padding:9px 12px; color:#fff; cursor:pointer;
-          display:flex; flex-direction:column; gap:3px; margin-bottom:6px;
-          box-shadow:inset 0 0 0 1px rgba(255,255,255,0.14);
-          white-space:normal; word-break:keep-all; overflow-wrap:anywhere;
+        .cal-span-bar {
+          pointer-events: auto; cursor: pointer;
+          height: 15px; line-height: 15px;
+          margin: 0 1px; padding: 0 4px; border-radius: 4px;
+          font-size: 9.8px; font-weight: 700; letter-spacing: -0.02em;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          text-align: left; user-select: none; color: #ffffff;
+          box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.18);
         }
-        .gcal-ag-ev:last-child { margin-bottom:0; }
+        .cal-span-bar:active { filter: brightness(1.16); }
+        .cal-span-bar.cont-left  { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 4px; }
+        .cal-span-bar.cont-right { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 
-        /* High-Density Glass Overlay Drawer */
-        .gcal-drawer-bg { position:fixed; inset:0; background:rgba(2,6,14,0.58); z-index:45; }
-        .gcal-drawer {
-          position:fixed; top:0; left:0; bottom:0; width:min(290px,84%);
-          background:rgba(10,15,28,0.84);
-          backdrop-filter:saturate(185%) blur(26px); -webkit-backdrop-filter:saturate(185%) blur(26px);
-          border-right:1px solid rgba(255,255,255,0.14);
-          z-index:46; box-shadow:10px 0 32px rgba(0,0,0,0.55);
-          display:flex; flex-direction:column; overflow-y:auto; padding-bottom:24px;
+        /* 모바일 기본(1.0x) 빈 줄 세로 병합 2~3줄 자동 줄바꿈 */
+        .cal-span-bar.wrap-2,
+        .cal-span-bar.wrap-3 {
+          height: auto; min-height: 15px; line-height: 1.24; padding: 1.5px 3.5px;
+          white-space: normal; word-break: break-all; overflow-wrap: anywhere;
+          display: -webkit-box; -webkit-box-orient: vertical; align-self: start;
         }
-        .gcal-drw-logo { padding:16px 18px 12px; font-size:15.5px; font-weight:700; color:#f5f5f7; border-bottom:1px solid rgba(255,255,255,0.10); display:flex; align-items:center; gap:10px; }
-        .gcal-drw-item {
-          border:none; background:transparent; width:calc(100% - 16px); margin:2px 8px; padding:10px 14px;
-          border-radius:12px; display:flex; align-items:center; gap:12px; font-size:13px; font-weight:600;
-          color:#cbd5e1; cursor:pointer; text-align:left;
-        }
-        .gcal-drw-item:hover { background:rgba(255,255,255,0.08); color:#f5f5f7; }
-        .gcal-drw-item.active { background:rgba(16,185,129,0.22); color:#34d399; }
-        .gcal-drw-sec { padding:12px 20px 6px; font-size:11px; font-weight:700; color:#a3b0c2; border-top:1px solid rgba(255,255,255,0.09); margin-top:6px; letter-spacing:0.02em; }
-        .gcal-cal-chk { display:flex; align-items:center; gap:12px; padding:8px 20px; cursor:pointer; font-size:13px; font-weight:600; color:#e2e8f0; }
-        .gcal-cal-box { width:18px; height:18px; border-radius:5px; border:2px solid; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-weight:800; flex-shrink:0; }
+        .cal-span-bar.wrap-2 { -webkit-line-clamp: 2; }
+        .cal-span-bar.wrap-3 { -webkit-line-clamp: 3; }
 
-        /* Emerald Glass '+' FAB */
-        .gcal-fab {
-          position:absolute; right:16px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:20;
-          width:48px; height:48px; border-radius:999px;
-          border:1px solid rgba(52,211,153,0.58);
-          background:rgba(16,185,129,0.26);
-          backdrop-filter:saturate(180%) blur(18px); -webkit-backdrop-filter:saturate(180%) blur(180%);
-          color:#34d399;
-          box-shadow:0 10px 26px rgba(0,0,0,0.44), inset 0 1px 0 rgba(255,255,255,0.18);
-          display:flex; align-items:center; justify-content:center; cursor:pointer;
-          transition: bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s ease, background 0.16s;
+        .cal-more-bar {
+          pointer-events: auto; cursor: pointer;
+          height: 15px; line-height: 15px; padding: 0 4px;
+          font-size: 9.8px; font-weight: 800; color: #34d399;
+          text-align: left; white-space: nowrap; overflow: hidden;
         }
-        .gcal-fab .sf-ico { width:22px; height:22px; stroke-width:2.2; }
-        .gcal-fab:hover { background:rgba(16,185,129,0.38); }
-        html.mode-desktop .gcal-fab { bottom:20px; right:20px; }
-        body.nav-compact .gcal-fab { bottom:calc(62px + env(safe-area-inset-bottom)); transform:scale(0.9); }
-        .gcal-fab:active { transform:scale(0.86); }
 
-        /* High-Density Glass Overlay Modals */
-        .gcal-modal-bg { position:fixed; inset:0; background:rgba(2,6,14,0.62); z-index:65; display:flex; align-items:center; justify-content:center; padding:12px; }
+        /* 모바일 확대 모드 (1.25x 이상) */
+        .ucal-cal-box.cal-zoom .cal-day-cell { min-height: calc(96px + (var(--cal-zoom-scale, 1.8) - 1) * 24px); }
+        .ucal-cal-box.cal-zoom .cal-day-head { justify-content: flex-start; padding: 0 4px; gap: 4px; height: 22px; }
+        .ucal-cal-box.cal-zoom .cal-day-num { width: 22px; height: 22px; line-height: 22px; font-size: 12px; }
+        .ucal-cal-box.cal-zoom .cal-hol-label { font-size: 10.5px; }
+        .ucal-cal-box.cal-zoom .cal-week-events { padding-top: 27px; grid-template-rows: none; grid-auto-rows: auto; row-gap: 3px; }
+        .ucal-cal-box.cal-zoom .cal-span-bar {
+          height: auto; min-height: 19px; line-height: 1.28; padding: 2.5px 5px; font-size: 11px;
+          white-space: normal; word-break: keep-all; overflow-wrap: anywhere;
+          display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; align-self: start;
+        }
+        .ucal-cal-box.cal-zoom .cal-more-bar { height: 18px; line-height: 18px; font-size: 10.5px; }
+
+        /* PC 모드 (mode-desktop): 넓은 셀 + 4줄 단어 줄바꿈 */
+        html.mode-desktop .cal-day-cell { min-height: 108px; padding-top: 3px; }
+        html.mode-desktop .cal-day-head { justify-content: flex-start; padding: 0 5px; gap: 4px; height: 23px; }
+        html.mode-desktop .cal-day-num { width: 22px; height: 22px; line-height: 22px; font-size: 12px; }
+        html.mode-desktop .cal-hol-label { font-size: 10.5px; letter-spacing: -0.2px; }
+        html.mode-desktop .cal-week-events { padding-top: 28px; grid-template-rows: none; grid-auto-rows: auto; row-gap: 3px; }
+        html.mode-desktop .cal-span-bar {
+          height: auto; min-height: 20px; line-height: 1.28; padding: 2.5px 6px; margin: 0 2px; font-size: 11.2px;
+          white-space: normal; word-break: keep-all; overflow-wrap: anywhere;
+          display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; align-self: start;
+        }
+        html.mode-desktop .cal-more-bar { height: 19px; line-height: 19px; font-size: 11px; padding-left: 5px; }
+        html.mode-desktop .ucal-zoom-btn,
+        html.mode-desktop .cal-zoom-hint,
+        html.mode-desktop .cal-swipe-tip { display: none !important; }
+
+        .cal-swipe-tip { text-align: center; font-size: 10.5px; color: #94a3b8; margin-top: 6px; font-weight: 600; }
+        .cal-legend {
+          display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+          padding-top: 8px; margin-top: 8px;
+          border-top: 1px solid rgba(255,255,255,0.08);
+          font-size: 11px; font-weight: 600; color: #a3b0c2;
+        }
+
+        /* 우측 / 하단 통합 목록 섹션 (월간목록 ↔ 선택일, 중첩 박스 없이 구분선으로 평탄화) */
+        .ucal-side {
+          display: flex; flex-direction: column;
+          border-top: 1px solid rgba(255,255,255,0.10); padding-top: 14px;
+        }
+        html.mode-desktop .ucal-side {
+          border-top: none; border-left: 1px solid rgba(255,255,255,0.10);
+          padding-top: 0; padding-left: 20px;
+        }
+        .ucal-side-head {
+          display: flex; align-items: center; justify-content: space-between;
+          gap: 8px; flex-wrap: wrap; padding-bottom: 10px;
+          border-bottom: 1px solid rgba(255,255,255,0.10); margin-bottom: 6px;
+        }
+        .ucal-side-title { font-size: 14px; font-weight: 700; color: #f5f5f7; }
+
+        .cal-day-hol-pill {
+          display: inline-flex; align-items: center; gap: 6px;
+          padding: 4px 10px; margin: 6px 0 8px; border-radius: 999px;
+          background: rgba(239,68,68,0.16); border: 1px solid rgba(248,113,113,0.44);
+          color: #fecaca; font-size: 11.5px; font-weight: 700; width: fit-content;
+        }
+        .ucal-list-sec {
+          font-size: 11.5px; font-weight: 700; color: #34d399;
+          margin: 12px 0 4px; letter-spacing: 0.02em;
+        }
+        .ucal-list-sec.muted { color: #94a3b8; }
+
+        /* 평탄화된 일정 행 (좌측 컬러 액센트 라인 + 얇은 하단 구분선) */
+        .ucal-row {
+          padding: 10px 4px 10px 10px;
+          border-bottom: 1px solid rgba(255,255,255,0.08);
+          border-left: 3px solid #34d399;
+          display: flex; flex-direction: column; gap: 5px;
+          transition: background 0.12s;
+        }
+        .ucal-row:last-child { border-bottom: none; }
+        .ucal-row:hover { background: rgba(255,255,255,0.04); }
+        .ucal-row.is-past { opacity: 0.62; }
+        .ucal-row.is-selected { background: rgba(52,211,153,0.08); }
+        .ucal-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+        .ucal-row-title { font-size: 13px; font-weight: 700; color: #f5f5f7; line-height: 1.38; word-break: keep-all; cursor: pointer; flex: 1; }
+        .ucal-row-title:hover { color: #34d399; }
+        .ucal-row-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+
+        .cal-dday-tag {
+          display: inline-block; padding: 2px 7px; border-radius: 999px;
+          font-size: 10.5px; font-weight: 800; white-space: nowrap; flex-shrink: 0;
+        }
+        .cal-dday-tag.today  { background: rgba(16,185,129,0.24); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.55); }
+        .cal-dday-tag.soon   { background: rgba(251,191,36,0.18); color: #fcd34d; border: 1px solid rgba(251,191,36,0.45); }
+        .cal-dday-tag.future { background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.40); }
+        .cal-dday-tag.past   { background: rgba(148,163,184,0.14); color: #94a3b8; border: 1px solid rgba(148,163,184,0.32); }
+
+        /* 고밀도 글래스 모달 */
+        .gcal-modal-bg { position: fixed; inset: 0; background: rgba(2,6,14,0.62); z-index: 68; display: flex; align-items: center; justify-content: center; padding: 12px; }
         .gcal-modal {
-          background:rgba(10,15,28,0.86);
-          backdrop-filter:saturate(185%) blur(26px); -webkit-backdrop-filter:saturate(185%) blur(26px);
-          border:1px solid rgba(255,255,255,0.16);
-          border-radius:20px; width:min(440px,100%); max-height:88%;
-          display:flex; flex-direction:column; overflow:hidden;
-          box-shadow:0 20px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.12);
-          color:#f5f5f7;
+          background: rgba(10,15,28,0.88);
+          backdrop-filter: saturate(185%) blur(26px); -webkit-backdrop-filter: saturate(185%) blur(26px);
+          border: 1px solid rgba(255,255,255,0.16); border-radius: 20px;
+          width: min(440px, 100%); max-height: 88%;
+          display: flex; flex-direction: column; overflow: hidden;
+          box-shadow: 0 20px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.12);
+          color: #f5f5f7;
         }
-        .gcal-m-hd { padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.10); display:flex; align-items:center; justify-content:space-between; gap:8px; }
-        .gcal-m-bd { padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; font-size:13px; }
-        .gcal-m-ft { padding:12px 16px; border-top:1px solid rgba(255,255,255,0.10); display:flex; justify-content:flex-end; gap:8px; }
-        .gcal-field label { display:block; font-size:11.5px; font-weight:700; color:#a3b0c2; margin-bottom:4px; }
+        .gcal-m-hd { padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.10); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .gcal-m-bd { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+        .gcal-field label { display: block; font-size: 11.5px; font-weight: 700; color: #a3b0c2; margin-bottom: 4px; }
         .gcal-field input, .gcal-field select, .gcal-field textarea {
-          width:100%; padding:8px 10px; border:1px solid rgba(255,255,255,0.16);
-          border-radius:10px; background:rgba(255,255,255,0.07); color:#f5f5f7; font-size:13px; outline:none;
+          width: 100%; padding: 8px 10px; border: 1px solid rgba(255,255,255,0.16);
+          border-radius: 10px; background: rgba(255,255,255,0.07); color: #f5f5f7; font-size: 13px; outline: none;
         }
-        .gcal-field select option { background:#0f172a; color:#f5f5f7; }
+        .gcal-field select option { background: #0f172a; color: #f5f5f7; }
         .gcal-title-inp {
-          width:100%; border:none; border-bottom:2px solid #34d399; border-radius:0;
-          background:transparent; color:#f5f5f7; padding:6px 2px; font-size:17px; font-weight:700; outline:none;
+          width: 100%; border: none; border-bottom: 2px solid #34d399; border-radius: 0;
+          background: transparent; color: #f5f5f7; padding: 6px 2px; font-size: 16px; font-weight: 700; outline: none;
         }
-
-        html.mode-portrait .gcal-desk-only { display:none !important; }
-        html.mode-portrait .gcal-modal-bg { align-items:flex-end; padding:0; }
-        html.mode-portrait .gcal-modal { width:100%; border-radius:20px 20px 0 0; max-height:90%; }
+        html.mode-portrait .gcal-modal-bg { align-items: flex-end; padding: 0; }
+        html.mode-portrait .gcal-modal { width: 100%; border-radius: 20px 20px 0 0; max-height: 90%; }
       `;
       document.head.appendChild(st);
     }
 
-    _getEvents() {
+    _ymStr() {
+      return `${this.year}-${String(this.month).padStart(2, '0')}`;
+    }
+
+    _isExpandedView() {
+      return document.documentElement.classList.contains('mode-desktop') || this.zoomScale >= 1.25;
+    }
+
+    _allMonthEventsRaw() {
+      // 모든 캘린더를 켠 상태로 가져온 뒤, 상단 필터 칩으로 깔끔하게 필터링 (노조 앱 방식)
+      this.service.enableAllCalendars();
       return this.service.getAllEvents(this.getProjects(), {
         role: this.getRole(),
         regionFilter: this.getRegion(),
-        query: this.searchQuery,
+        query: '',
       });
     }
 
-    _isFiltered() {
-      const CB = global.CalendarBlock;
-      return this.service.enabledCalendars.size < CB.CALENDARS.length || Boolean(this.searchQuery.trim());
+    _filterEvents(allEvents) {
+      return allEvents.filter((ev) => {
+        if (this.catFilter !== 'ALL' && ev.calendarId !== this.catFilter) return false;
+        if (this.projectFilter !== 'ALL' && ev.projectId !== this.projectFilter) return false;
+        return true;
+      });
     }
 
-    navigate(delta) {
-      const CB = global.CalendarBlock;
-      const d = CB.parseIsoDate(this.anchorIso);
-      if (this.view === 'month' || this.view === 'agenda') {
-        d.setDate(1);
-        d.setMonth(d.getMonth() + delta);
-        this.anchorIso = CB.toIsoDate(d);
-      } else if (this.view === 'week') {
-        this.anchorIso = CB.addDays(this.anchorIso, delta * 7);
-      } else if (this.view === 'three_day') {
-        this.anchorIso = CB.addDays(this.anchorIso, delta * 3);
-      } else {
-        this.anchorIso = CB.addDays(this.anchorIso, delta);
-      }
+    changeMonth(delta) {
+      let y = this.year;
+      let m = this.month + delta;
+      if (m < 1) { m = 12; y--; }
+      if (m > 12) { m = 1; y++; }
+      this.year = y;
+      this.month = m;
+      const ym = this._ymStr();
+      this.selectedIso = this.todayIso.slice(0, 7) === ym ? this.todayIso : `${ym}-01`;
+      this.slideDir = delta > 0 ? 'left' : 'right';
       this.render();
+      this.slideDir = '';
     }
 
     goToday() {
-      this.anchorIso = this.todayIso;
+      const p = this.todayIso.split('-').map(Number);
+      this.year = p[0];
+      this.month = p[1];
       this.selectedIso = this.todayIso;
-      this.miniOpen = false;
-      this._scrolledTimeline = false;
       this.render();
     }
 
-    setView(v) {
-      this.view = v;
-      this.drawerOpen = false;
-      this._scrolledTimeline = false;
-      this.render();
+    applyZoomScale(nextScale, anchorRatioX) {
+      const prevZoomed = this.zoomScale >= 1.25;
+      const clamped = Math.round(clamp(nextScale, 1.0, 2.6) * 100) / 100;
+      this.zoomScale = clamped;
+      const zoomed = clamped >= 1.25;
+      const box = this.el.querySelector('#ucalCalBox');
+      const wrap = this.el.querySelector('#calScrollWrap');
+      const btn = this.el.querySelector('#calZoomBtn');
+      const hint = this.el.querySelector('#calZoomHint');
+      if (box) {
+        box.style.setProperty('--cal-zoom-scale', String(clamped));
+        box.classList.toggle('cal-zoom', zoomed);
+      }
+      if (wrap && typeof anchorRatioX === 'number' && !Number.isNaN(anchorRatioX)) {
+        const maxScroll = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+        wrap.scrollLeft = Math.max(0, Math.min(maxScroll, Math.round(anchorRatioX * wrap.scrollWidth - wrap.clientWidth * 0.5)));
+      } else if (wrap && clamped <= 1.01) {
+        wrap.scrollLeft = 0;
+      }
+      if (btn) {
+        btn.textContent = clamped > 1.05 ? `${Math.round(clamped * 100)}%` : '확대';
+        btn.classList.toggle('is-active', clamped > 1.05);
+      }
+      if (hint) hint.classList.toggle('hidden', clamped <= 1.05);
+      if (prevZoomed !== zoomed) this.render();
+    }
+
+    toggleMobileZoom() {
+      if (this.zoomScale > 1.08) {
+        this.applyZoomScale(1.0);
+      } else {
+        this.applyZoomScale(1.85, 0.35);
+        this.toast('두 손가락 확대/축소 · 100%로 줄이면 좌우 스와이프 월 이동');
+      }
     }
 
     openCreate(prefill = {}) {
@@ -462,7 +514,7 @@
       this.editorState = {
         mode: 'create',
         entryKind: prefill.entryKind || (projs.length ? 'project' : 'custom'),
-        projectId: prefill.projectId || (projs[0] ? projs[0].projectId : ''),
+        projectId: prefill.projectId || (this.projectFilter !== 'ALL' ? this.projectFilter : (projs[0] ? projs[0].projectId : '')),
         kind: prefill.kind || '연결',
         roundNo: prefill.roundNo || 1,
         workType: prefill.workType || '주·예정',
@@ -475,382 +527,296 @@
         location: prefill.location || '',
         memo: prefill.memo || '',
       };
-      this.detailEvent = null;
       this.render();
     }
 
-    openEdit(ev) {
+    openEdit(ev, duplicate = false) {
       if (ev.source === 'project') {
+        const nextRound = duplicate ? Math.min(5, (Number(ev.roundNo) || 1) + 1) : ev.roundNo;
         this.editorState = {
-          mode: 'edit', id: ev.id, entryKind: 'project',
-          projectId: ev.projectId, kind: ev.kind, roundNo: ev.roundNo,
-          workType: ev.workType || '주·예정', startDate: ev.startDate, endDate: ev.endDate,
-          allDay: ev.allDay, startTime: ev.startTime || '09:00', endTime: ev.endTime || '17:00',
-          location: ev.location || '', memo: ev.memo || '',
+          mode: duplicate ? 'create' : 'edit',
+          id: duplicate ? '' : ev.id,
+          entryKind: 'project',
+          projectId: ev.projectId,
+          kind: ev.kind,
+          roundNo: nextRound,
+          workType: ev.workType || '주·예정',
+          startDate: ev.startDate,
+          endDate: ev.endDate,
+          allDay: ev.allDay,
+          startTime: ev.startTime || '09:00',
+          endTime: ev.endTime || '17:00',
+          location: ev.location || '',
+          memo: ev.memo || '',
         };
       } else {
         this.editorState = {
-          mode: 'edit', id: ev.id, entryKind: 'custom',
-          projectId: ev.projectId || '', title: ev.title,
-          startDate: ev.startDate, endDate: ev.endDate, allDay: ev.allDay,
-          startTime: ev.startTime || '14:00', endTime: ev.endTime || '15:00',
-          location: ev.location || '', memo: ev.memo || '',
+          mode: duplicate ? 'create' : 'edit',
+          id: duplicate ? '' : ev.id,
+          entryKind: 'custom',
+          projectId: ev.projectId || '',
+          title: duplicate ? `${ev.title} (복사)` : ev.title,
+          startDate: ev.startDate,
+          endDate: ev.endDate,
+          allDay: ev.allDay,
+          startTime: ev.startTime || '14:00',
+          endTime: ev.endTime || '15:00',
+          location: ev.location || '',
+          memo: ev.memo || '',
         };
       }
-      this.detailEvent = null;
       this.render();
     }
 
-    render() {
+    _buildWeekRowsHtml(visibleEvents) {
       const CB = global.CalendarBlock;
-      const events = this._getEvents();
-      const ad = CB.parseIsoDate(this.anchorIso);
-      const headerLabel = `${ad.getFullYear()}년 ${ad.getMonth() + 1}월`;
-      const todayNum = Number(this.todayIso.slice(8));
-      const cellMinH = Math.round(82 * this.zoom);
-      const zoomPct = Math.round(this.zoom * 100);
-      const filtered = this._isFiltered();
+      const y = this.year;
+      const m = this.month;
+      const curYm = this._ymStr();
+      const firstDate = new Date(y, m - 1, 1);
+      const firstDow = firstDate.getDay();
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
+      const monthStartIso = `${curYm}-01`;
+      const gridStartIso = CB.addDays(monthStartIso, -firstDow);
+      const gridEndIso = CB.addDays(gridStartIso, totalCells - 1);
 
-      this.el.innerHTML = `
-        <div class="gcal" id="gcalRoot" style="--gcal-zoom:${this.zoom};--gcal-cell-h:${cellMinH}px;">
-          <div class="gcal-top">
-            <button class="gcal-icon-btn" id="gcalMenuBtn" title="캘린더 메뉴">${ico('menu')}</button>
-            <button class="gcal-month-btn" id="gcalMonthToggle">
-              <span>${headerLabel}</span>
-              ${ico(this.miniOpen ? 'chevronUp' : 'chevronDown')}
-            </button>
-            <button class="gcal-icon-btn gcal-desk-only" id="gcalPrev" title="이전">${ico('chevronLeft')}</button>
-            <button class="gcal-icon-btn gcal-desk-only" id="gcalNext" title="다음">${ico('chevronRight')}</button>
-            <div style="flex:1;"></div>
+      const isExpanded = this._isExpandedView();
+      const maxLanes = isExpanded ? 5 : 3;
 
-            <div class="gcal-zoom" title="확대/줄이기 (핀치 줌 지원)">
-              <button id="gcalZoomOut" title="줄이기">${ico('minus')}</button>
-              <button id="gcalZoomReset" class="z-pct" title="100% 기본 크기">${zoomPct}%</button>
-              <button id="gcalZoomIn" title="확대">${ico('plus')}</button>
-            </div>
+      // 그리드 범위에 걸치는 바 준비
+      const bars = visibleEvents
+        .filter((ev) => ev.endDate >= gridStartIso && ev.startDate <= gridEndIso)
+        .map((ev) => ({
+          ev,
+          start: ev.startDate,
+          end: ev.endDate || ev.startDate,
+          label: ev.source === 'project'
+            ? `${ev.kind}${ev.roundNo} ${ev.projectName}`
+            : ev.title,
+        }));
 
-            <div class="gcal-vseg gcal-desk-only">
-              ${['month','week','three_day','day','agenda'].map((v) => `<button class="gcal-vbtn ${this.view === v ? 'active' : ''}" data-v="${v}">${VIEW_LABELS[v]}</button>`).join('')}
-            </div>
-            <button class="gcal-icon-btn" id="gcalSearchToggle" title="일정 검색">${ico('search')}</button>
-            <button class="gcal-icon-btn" id="gcalTodayBtn" title="오늘로 이동">
-              <span class="gcal-today-box">${todayNum}</span>
-            </button>
-          </div>
+      let weeksHtml = '';
+      for (let w = 0; w < totalCells / 7; w++) {
+        const weekStartIso = CB.addDays(gridStartIso, w * 7);
+        const weekEndIso = CB.addDays(weekStartIso, 6);
+        const weekDates = [];
+        let bgHtml = '';
 
-          ${this.searchOpen ? `
-            <div class="gcal-search-bar">
-              <input id="gcalSearchInp" type="text" placeholder="공사명, 연결/배관, 회의 검색..." value="${this.searchQuery.replace(/"/g, '&quot;')}" />
-              ${this.searchQuery ? `<button class="gcal-icon-btn" id="gcalSearchClear" style="width:28px;height:28px;">${ico('x')}</button>` : ''}
-            </div>` : ''}
+        for (let c = 0; c < 7; c++) {
+          const ds = CB.addDays(weekStartIso, c);
+          weekDates.push(ds);
+          const isOut = ds.slice(0, 7) !== curYm;
+          const dayNum = Number(ds.slice(8, 10));
+          const holName = CB.getHoliday(ds) || '';
+          const shortHol = holName ? formatShortHoliday(holName, isExpanded) : '';
+          const cls = ['cal-day-cell'];
+          if (c === 0) cls.push('sun');
+          if (c === 6) cls.push('sat');
+          if (holName) cls.push('is-holiday');
+          if (isOut) cls.push('is-out');
+          if (ds === this.todayIso) cls.push('today');
+          if (ds === this.selectedIso) cls.push('selected');
 
-          ${filtered ? `
-            <div class="gcal-filter-banner">
-              <span>캘린더 필터 적용 중 (${events.length}건 표시)</span>
-              <button id="gcalResetFilter">전체보기</button>
-            </div>` : ''}
-
-          ${this.miniOpen ? this._renderMiniMonth(ad.getFullYear(), ad.getMonth(), events) : ''}
-
-          <div id="gcalSwipeArea" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;">
-            ${this.view === 'month' ? this._renderMonthView(ad.getFullYear(), ad.getMonth(), events) : ''}
-            ${this.view === 'week' ? this._renderTimeGrid(events, 7, true) : ''}
-            ${this.view === 'three_day' ? this._renderTimeGrid(events, 3, false) : ''}
-            ${this.view === 'day' ? this._renderTimeGrid(events, 1, false) : ''}
-            ${this.view === 'agenda' ? this._renderAgendaView(events) : ''}
-          </div>
-
-          <button class="gcal-fab" id="gcalFab" title="새 일정 추가">${ico('plus')}</button>
-
-          ${this.drawerOpen ? this._renderDrawer() : ''}
-          ${this.detailEvent ? this._renderDetailModal(this.detailEvent) : ''}
-          ${this.editorState ? this._renderEditorModal(this.editorState) : ''}
-        </div>
-      `;
-
-      this._bind(events);
-    }
-
-    _renderMiniMonth(year, month, events) {
-      const CB = global.CalendarBlock;
-      const days = this.service.buildMonthGrid(year, month);
-      return `
-        <div class="gcal-mini">
-          <div class="gcal-mini-hd">
-            <button class="gcal-icon-btn" id="gcalMiniPrev" style="width:28px;height:28px;">${ico('chevronLeft')}</button>
-            <span>${year}년 ${month + 1}월</span>
-            <button class="gcal-icon-btn" id="gcalMiniNext" style="width:28px;height:28px;">${ico('chevronRight')}</button>
-          </div>
-          <div class="gcal-mini-grid">
-            ${DOW_KO.map((w) => `<div class="gcal-mini-dow">${w}</div>`).join('')}
-            ${days.map((d) => {
-              const hasEv = this.service.eventsOnDate(events, d.iso).length > 0;
-              const hol = CB.getHoliday(d.iso);
-              return `<button class="gcal-mini-day ${d.inMonth ? '' : 'out'} ${hol ? 'hol' : ''} ${d.iso === this.todayIso ? 'today' : ''} ${d.iso === this.selectedIso ? 'sel' : ''}" data-mini-iso="${d.iso}" title="${hol || ''}">
-                ${d.day}${hasEv ? '<span class="gcal-mini-dot"></span>' : ''}
-              </button>`;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    _renderMonthView(year, month, events) {
-      const CB = global.CalendarBlock;
-      const days = this.service.buildMonthGrid(year, month);
-      const selEvents = this.service.eventsOnDate(events, this.selectedIso);
-      const selHol = CB.getHoliday(this.selectedIso);
-
-      return `
-        <div class="gcal-month-wrap">
-          <div class="gcal-dow-row">${DOW_KO.map((w) => `<span>${w}</span>`).join('')}</div>
-          <div class="gcal-month-scroll">
-            <div class="gcal-month-grid">
-              ${days.map((d) => {
-                const dayEvs = this.service.eventsOnDate(events, d.iso);
-                const hol = CB.getHoliday(d.iso);
-                // 이미 동기화된 [공휴일] 일정이 있으면 셀 헤더 라벨과 중복 방지
-                const hasSyncHol = dayEvs.some((ev) => String(ev.title || '').includes('[공휴일]'));
-                const clsList = [
-                  'gcal-cell',
-                  d.inMonth ? '' : 'out',
-                  d.dow === 0 ? 'sun' : d.dow === 6 ? 'sat' : '',
-                  hol ? 'hol' : '',
-                  d.iso === this.selectedIso ? 'sel' : '',
-                ].join(' ');
-                return `
-                  <div class="${clsList}" data-cell-iso="${d.iso}">
-                    <div class="gcal-cell-top">
-                      <span class="gcal-day-num ${d.iso === this.todayIso ? 'today' : ''}">${d.day === 1 ? `${d.month + 1}/${d.day}` : d.day}</span>
-                    </div>
-                    ${hol && !hasSyncHol ? `<div class="gcal-hol-tag">${hol}</div>` : ''}
-                    ${dayEvs.map((ev) => {
-                      const contL = ev.startDate < d.iso ? 'cont-l' : '';
-                      const contR = ev.endDate > d.iso ? 'cont-r' : '';
-                      return `<div class="gcal-pill ${contL} ${contR}" style="background:${ev.color};" data-ev-id="${ev.id}">${ev.shortTitle}</div>`;
-                    }).join('')}
-                  </div>`;
-              }).join('')}
-            </div>
-          </div>
-          <div class="gcal-day-strip">
-            <div class="gcal-strip-hd">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span>${formatDateKo(this.selectedIso)} (${selEvents.length}건)</span>
-                ${selHol ? `<span class="gcal-hol-badge">${selHol}</span>` : ''}
-              </div>
-              <button class="btn-glass is-active" id="gcalAddOnSel" style="padding:4px 10px;font-size:11.5px;display:inline-flex;align-items:center;gap:4px;">${ico('plus')} 이 날 추가</button>
-            </div>
-            ${selEvents.length ? selEvents.map((ev) => `
-              <div class="gcal-strip-item" data-ev-id="${ev.id}">
-                <div class="gcal-strip-bar" style="background:${ev.color};"></div>
-                <div style="flex:1;min-width:0;">
-                  <div style="font-weight:700;font-size:calc(12.5px * var(--gcal-zoom, 1));white-space:normal;word-break:keep-all;line-height:1.35;color:#f5f5f7;">${ev.title}</div>
-                  <div style="font-size:calc(11px * var(--gcal-zoom, 1));color:#a3b0c2;margin-top:2px;white-space:normal;word-break:keep-all;">${ev.allDay ? `종일 (${ev.startDate.slice(5)}~${ev.endDate.slice(5)})` : `${ev.startTime}~${ev.endTime}`} · ${ev.location || ''}</div>
-                </div>
-              </div>
-            `).join('') : `<div style="font-size:12px;color:#a3b0c2;padding:4px 0;">등록된 일정이 없습니다.</div>`}
-          </div>
-        </div>
-      `;
-    }
-
-    _renderTimeGrid(events, dayCount, alignSunday) {
-      const CB = global.CalendarBlock;
-      const days = this.service.buildRangeDays(this.anchorIso, dayCount, alignSunday);
-      const gridCols = `52px repeat(${dayCount}, minmax(0, 1fr))`;
-      const hourPx = Math.round(48 * this.zoom);
-      const totalH = hourPx * 24;
-      const now = new Date();
-      const nowMin = now.getHours() * 60 + now.getMinutes();
-      const nowTopPx = (nowMin / 60) * hourPx;
-
-      const allDayCols = days.map((d) => {
-        const adEvs = this.service.eventsOnDate(events, d.iso).filter((ev) => ev.allDay);
-        const hol = CB.getHoliday(d.iso);
-        return `<div style="padding:3px 2px;border-right:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:2px;">
-          ${hol ? `<div class="gcal-hol-tag">${hol}</div>` : ''}
-          ${adEvs.map((ev) => `<div class="gcal-pill" style="background:${ev.color};" data-ev-id="${ev.id}">${ev.shortTitle}</div>`).join('')}
-        </div>`;
-      }).join('');
-
-      const hoursHtml = Array.from({ length: 24 }, (_, h) =>
-        `<div class="gcal-hour-lbl" style="top:${h * hourPx}px;">${formatHourKo(h)}</div>`
-      ).join('');
-
-      const dayColsHtml = days.map((d) => {
-        const timed = this.service.eventsOnDate(events, d.iso).filter((ev) => !ev.allDay);
-        const slots = Array.from({ length: 24 }, (_, h) =>
-          `<div class="gcal-hour-slot" style="height:${hourPx}px;" data-slot-iso="${d.iso}" data-slot-hour="${h}"></div>`
-        ).join('');
-
-        const blocks = timed.map((ev, idx) => {
-          const sMin = timeToMin(ev.startTime);
-          const eMin = Math.max(sMin + 50, timeToMin(ev.endTime));
-          const top = (sMin / 60) * hourPx;
-          const height = Math.max(Math.round(30 * this.zoom), ((eMin - sMin) / 60) * hourPx - 2);
-          const indent = (idx % 2) * 4;
-          return `<div class="gcal-tevent" style="top:${top}px;height:${height}px;left:${2 + indent}px;background:${ev.color};" data-ev-id="${ev.id}">
-            <div>${ev.shortTitle}</div>
-            <div style="font-size:calc(10px * var(--gcal-zoom, 1));opacity:0.9;margin-top:1px;">${ev.startTime}~${ev.endTime}</div>
-          </div>`;
-        }).join('');
-
-        const nowLine = d.iso === this.todayIso
-          ? `<div class="gcal-now-line" style="top:${nowTopPx}px;"><span class="gcal-now-dot"></span></div>`
-          : '';
-
-        return `<div class="gcal-day-col">${slots}${blocks}${nowLine}</div>`;
-      }).join('');
-
-      return `
-        <div class="gcal-tg-wrap">
-          <div class="gcal-tg-header" style="grid-template-columns:${gridCols};">
-            <div class="gcal-tg-gutter" style="padding-top:10px;">KST</div>
-            ${days.map((d) => {
-              const hol = CB.getHoliday(d.iso);
-              return `
-                <div class="gcal-tg-dcol-hd ${hol ? 'hol' : ''} ${d.iso === this.todayIso ? 'today' : ''}" data-tg-day="${d.iso}">
-                  <div class="dow" style="${d.dow === 0 || hol ? 'color:#f87171;' : d.dow === 6 ? 'color:#38bdf8;' : ''}">${DOW_KO[d.dow]}</div>
-                  <div class="num">${d.day}</div>
-                </div>`;
-            }).join('')}
-          </div>
-          <div class="gcal-tg-allday" style="grid-template-columns:${gridCols};">
-            <div class="gcal-tg-gutter">종일</div>
-            ${allDayCols}
-          </div>
-          <div class="gcal-tg-scroll" id="gcalTimeScroll">
-            <div class="gcal-tg-body" style="grid-template-columns:${gridCols};height:${totalH}px;">
-              <div class="gcal-hours-col">${hoursHtml}</div>
-              ${dayColsHtml}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    _renderAgendaView(events) {
-      const CB = global.CalendarBlock;
-      if (!events.length) {
-        return `<div class="gcal-agenda"><div style="text-align:center;padding:48px;color:#a3b0c2;">표시할 일정이 없습니다.</div></div>`;
-      }
-      const byDate = new Map();
-      events.forEach((ev) => {
-        if (!byDate.has(ev.startDate)) byDate.set(ev.startDate, []);
-        byDate.get(ev.startDate).push(ev);
-      });
-
-      let html = '';
-      let lastYM = '';
-      Array.from(byDate.keys()).sort().forEach((iso) => {
-        const d = CB.parseIsoDate(iso);
-        const ym = `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
-        if (ym !== lastYM) {
-          lastYM = ym;
-          html += `<div class="gcal-ag-month">${ym}</div>`;
+          bgHtml += `<button type="button" class="${cls.join(' ')}" data-cell-iso="${ds}" data-out="${isOut ? '1' : '0'}" title="${escHtml(holName)}">
+            <span class="cal-day-head">
+              <span class="cal-day-num">${dayNum}</span>
+              ${shortHol ? `<span class="cal-hol-label">${escHtml(shortHol)}</span>` : ''}
+            </span>
+          </button>`;
         }
-        const dayEvs = byDate.get(iso);
-        const hol = CB.getHoliday(iso);
-        html += `
-          <div class="gcal-ag-row">
-            <div class="gcal-ag-date ${hol ? 'hol' : ''} ${iso === this.todayIso ? 'today' : ''}">
-              <div class="dow">${DOW_KO[d.getDay()]}</div>
-              <div class="num">${d.getDate()}</div>
+
+        // 주 경계 클리핑 세그먼트 생성
+        const segs = [];
+        bars.forEach((b) => {
+          if (b.end < weekStartIso || b.start > weekEndIso) return;
+          const effS = b.start < weekStartIso ? weekStartIso : b.start;
+          const effE = b.end > weekEndIso ? weekEndIso : b.end;
+          const c0 = weekDates.indexOf(effS);
+          const c1 = weekDates.indexOf(effE);
+          if (c0 === -1 || c1 === -1) return;
+          segs.push({
+            bar: b,
+            c0,
+            c1,
+            span: (c1 - c0) + 1,
+            contLeft: b.start < weekStartIso,
+            contRight: b.end > weekEndIso,
+          });
+        });
+
+        // 긴 연속 일정 우선 -> 카테고리 우선 -> 시작일순
+        segs.sort((a, b) => {
+          if (b.span !== a.span) return b.span - a.span;
+          const cd = CAT_ORDER.indexOf(a.bar.ev.calendarId) - CAT_ORDER.indexOf(b.bar.ev.calendarId);
+          if (cd !== 0) return cd;
+          if (a.c0 !== b.c0) return a.c0 - b.c0;
+          return String(a.bar.ev.startTime || '').localeCompare(String(b.bar.ev.startTime || ''));
+        });
+
+        const lanes = [];
+        const placed = [];
+        const hiddenByCol = [0, 0, 0, 0, 0, 0, 0];
+
+        segs.forEach((seg) => {
+          let lane = -1;
+          for (let r = 0; r < lanes.length; r++) {
+            let free = true;
+            for (let c = seg.c0; c <= seg.c1; c++) {
+              if (lanes[r][c]) { free = false; break; }
+            }
+            if (free) { lane = r; break; }
+          }
+          if (lane === -1) {
+            lane = lanes.length;
+            lanes.push([false, false, false, false, false, false, false]);
+          }
+          for (let c = seg.c0; c <= seg.c1; c++) lanes[lane][c] = true;
+
+          if (lane < maxLanes) placed.push({ seg, lane });
+          else for (let c = seg.c0; c <= seg.c1; c++) hiddenByCol[c]++;
+        });
+
+        while (lanes.length < maxLanes) lanes.push([false, false, false, false, false, false, false]);
+        placed.sort((a, b) => a.lane - b.lane);
+
+        let barsHtml = '';
+        placed.forEach(({ seg, lane }) => {
+          let rowSpan = 1;
+          // 모바일 기본(1.0x)에서 아래 줄이 비어 있으면 2~3줄 자동 병합해 제목 표시
+          if (!isExpanded) {
+            const maxRowEnd = Math.min(maxLanes - 1, lane + 2);
+            for (let nextR = lane + 1; nextR <= maxRowEnd; nextR++) {
+              let allFree = true;
+              for (let c = seg.c0; c <= seg.c1; c++) {
+                if (lanes[nextR][c]) { allFree = false; break; }
+              }
+              if (!allFree) break;
+              for (let c = seg.c0; c <= seg.c1; c++) lanes[nextR][c] = true;
+              rowSpan++;
+            }
+          }
+          const bCls = ['cal-span-bar'];
+          if (seg.contLeft) bCls.push('cont-left');
+          if (seg.contRight) bCls.push('cont-right');
+          if (!isExpanded && rowSpan === 2) bCls.push('wrap-2');
+          else if (!isExpanded && rowSpan >= 3) bCls.push('wrap-3');
+
+          const rowStyle = `${lane + 1}${rowSpan > 1 ? ` / span ${rowSpan}` : ''}`;
+          const clickIso = weekDates[seg.c0];
+          barsHtml += `<div class="${bCls.join(' ')}" style="grid-column:${seg.c0 + 1} / span ${seg.span};grid-row:${rowStyle};background:${seg.bar.ev.color};" data-bar-ev="${escHtml(seg.bar.ev.id)}" data-bar-iso="${clickIso}" title="${escHtml(seg.bar.ev.title)}">${escHtml(seg.bar.label)}</div>`;
+        });
+
+        for (let c = 0; c < 7; c++) {
+          if (hiddenByCol[c] > 0) {
+            const ds = weekDates[c];
+            const isOut = ds.slice(0, 7) !== curYm;
+            barsHtml += `<div class="cal-more-bar" style="grid-column:${c + 1} / span 1;grid-row:${maxLanes + 1};" data-more-iso="${ds}" data-out="${isOut ? '1' : '0'}">+${hiddenByCol[c]}</div>`;
+          }
+        }
+
+        weeksHtml += `<div class="cal-week">
+          <div class="cal-week-bg">${bgHtml}</div>
+          <div class="cal-week-events">${barsHtml}</div>
+        </div>`;
+      }
+      return weeksHtml;
+    }
+
+    _renderSideListHtml(visibleEvents, monthEvents) {
+      const CB = global.CalendarBlock;
+      const PB = global.ProjectBlock;
+      const workTypes = PB.WORK_TYPES.filter(Boolean);
+      const canEditAll = this.getRole() === 'ADMIN';
+
+      if (this.listView === 'month') {
+        const upcoming = [];
+        const past = [];
+        monthEvents.forEach((ev) => {
+          const endRef = (ev.endDate && ev.endDate >= ev.startDate) ? ev.endDate : ev.startDate;
+          if (endRef >= this.todayIso) upcoming.push(ev);
+          else past.push(ev);
+        });
+        const renderItem = (ev, isPast) => {
+          const diff = CB.diffDays(this.todayIso, ev.startDate);
+          const inRangeToday = ev.startDate <= this.todayIso && this.todayIso <= ev.endDate;
+          let ddayTxt = '';
+          let ddayCls = 'future';
+          if (inRangeToday || diff === 0) { ddayTxt = '오늘'; ddayCls = 'today'; }
+          else if (diff > 0) { ddayTxt = `D-${diff}`; ddayCls = diff <= 7 ? 'soon' : 'future'; }
+          else { ddayTxt = `D+${Math.abs(diff)}`; ddayCls = 'past'; }
+
+          const dateSpan = ev.startDate === ev.endDate
+            ? formatDateKo(ev.startDate)
+            : `${ev.startDate.slice(5)} ~ ${ev.endDate.slice(5)}`;
+          const selectedHere = ev.startDate <= this.selectedIso && this.selectedIso <= ev.endDate;
+          const catName = CAT_SHORT[ev.calendarId] || '일정';
+
+          return `<div class="ucal-row ${isPast ? 'is-past' : ''} ${selectedHere ? 'is-selected' : ''}" style="border-left-color:${ev.color};">
+            <div class="ucal-row-top">
+              <div class="ucal-row-title" data-jump-iso="${ev.startDate}">${escHtml(ev.title)}</div>
+              <span class="cal-dday-tag ${ddayCls}">${ddayTxt}</span>
             </div>
-            <div>
-              ${hol ? `<div style="margin-bottom:6px;"><span class="gcal-hol-badge">${hol}</span></div>` : ''}
-              ${dayEvs.map((ev) => `
-                <div class="gcal-ag-ev" style="background:${ev.color};" data-ev-id="${ev.id}">
-                  <div style="font-weight:700;font-size:calc(13px * var(--gcal-zoom, 1));line-height:1.35;">${ev.title}</div>
-                  <div style="font-size:calc(11.5px * var(--gcal-zoom, 1));opacity:0.92;line-height:1.35;">${ev.allDay ? `종일 · ${ev.startDate.slice(5)} ~ ${ev.endDate.slice(5)}` : `${ev.startTime} ~ ${ev.endTime}`}${ev.location ? ' · ' + ev.location : ''}</div>
-                </div>
-              `).join('')}
+            <div style="font-size:11.5px;color:#a3b0c2;">${dateSpan} · ${ev.allDay ? '종일' : `${ev.startTime}~${ev.endTime}`} · ${catName}</div>
+            <div class="ucal-row-foot">
+              <span style="font-size:11px;color:#94a3b8;">${escHtml(ev.location || '')}</span>
+              <div style="display:flex;gap:5px;align-items:center;">
+                ${ev.source === 'project' ? `<select class="tag-sel" data-inline-work="${escHtml(ev.id)}" style="font-size:11px;padding:2px 6px;">${workTypes.map((wt) => `<option value="${wt}" ${ev.workType === wt ? 'selected' : ''}>${wt}</option>`).join('')}</select>` : ''}
+                ${canEditAll || ev.source === 'custom' ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" data-edit-ev="${escHtml(ev.id)}">수정</button>` : ''}
+                ${ev.projectId ? `<button class="btn-glass is-active" style="padding:3px 7px;font-size:11px;" data-open-proj="${escHtml(ev.projectId)}">상세</button>` : ''}
+              </div>
             </div>
           </div>`;
-      });
-      return `<div class="gcal-agenda">${html}</div>`;
-    }
+        };
 
-    _renderDrawer() {
-      const CB = global.CalendarBlock;
-      const navViews = [
-        ['agenda', ico('list'), '일정 목록'],
-        ['day', ico('calendar'), '일 보기'],
-        ['three_day', ico('layers'), '3일 보기'],
-        ['week', ico('table'), '주간 보기'],
-        ['month', ico('board'), '월간 보기'],
-      ];
-      return `
-        <div class="gcal-drawer-bg" id="gcalDrwBg"></div>
-        <aside class="gcal-drawer">
-          <div class="gcal-drw-logo">
-            <span class="gcal-today-box">${Number(this.todayIso.slice(8))}</span>
-            <span>공사통합관리 캘린더</span>
+        if (!monthEvents.length) {
+          return `<div style="text-align:center;padding:28px 8px;color:#a3b0c2;font-size:12.5px;">${this.month}월 조건에 맞는 일정이 없습니다.</div>`;
+        }
+        let html = '';
+        if (upcoming.length) html += `<div class="ucal-list-sec">다가오는 일정 (${upcoming.length})</div>${upcoming.map((e) => renderItem(e, false)).join('')}`;
+        if (past.length) html += `<div class="ucal-list-sec muted">지난 일정 (${past.length})</div>${past.map((e) => renderItem(e, true)).join('')}`;
+        return html;
+      }
+
+      // 선택일 보기
+      const ds = this.selectedIso;
+      const holName = CB.getHoliday(ds) || '';
+      const dayEvs = this.service.eventsOnDate(visibleEvents, ds);
+      const prjEvs = dayEvs.filter((e) => e.source === 'project');
+      const customEvs = dayEvs.filter((e) => e.source !== 'project');
+
+      const renderDayRow = (ev) => {
+        const canEdit = canEditAll || ev.source === 'custom';
+        const catName = CAT_SHORT[ev.calendarId] || '일정';
+        return `<div class="ucal-row" style="border-left-color:${ev.color};">
+          <div class="ucal-row-top">
+            <div class="ucal-row-title" data-edit-ev="${escHtml(ev.id)}">${escHtml(ev.title)}</div>
+            <span style="font-size:11px;font-weight:700;color:${ev.color};flex-shrink:0;">${catName}</span>
           </div>
-          <div style="padding-top:6px;">
-            ${navViews.map(([id, svg, lbl]) => `
-              <button class="gcal-drw-item ${this.view === id ? 'active' : ''}" data-drw-view="${id}">
-                <span>${svg}</span><span>${lbl}</span>
-              </button>
-            `).join('')}
-          </div>
-          <div class="gcal-drw-sec">내 캘린더 (권역 · 공종별)</div>
-          ${CB.CALENDARS.map((c) => {
-            const on = this.service.enabledCalendars.has(c.id);
-            return `
-              <div class="gcal-cal-chk" data-cal-toggle="${c.id}">
-                <span class="gcal-cal-box" style="border-color:${c.color};background:${on ? c.color : 'transparent'};">${on ? ico('check') : ''}</span>
-                <span>${c.name}</span>
-              </div>`;
-          }).join('')}
-          <div class="gcal-drw-sec">외부 연동 · 내보내기</div>
-          <button class="gcal-drw-item" id="gcalDrwIcs"><span>${ico('calendar')}</span><span>아웃룩 일정(.ics) 저장</span></button>
-          <button class="gcal-drw-item" id="gcalDrwTap"><span>${ico('link')}</span><span>태핑파트 연결 CSV</span></button>
-        </aside>
-      `;
-    }
-
-    _renderDetailModal(ev) {
-      const cal = global.CalendarBlock.CAL_MAP[ev.calendarId] || { name: '일정', color: ev.color };
-      const dateTxt = ev.startDate === ev.endDate
-        ? formatDateKo(ev.startDate)
-        : `${formatDateKo(ev.startDate)} ~ ${formatDateKo(ev.endDate)}`;
-      const timeTxt = ev.allDay ? '종일' : `${ev.startTime} ~ ${ev.endTime}`;
-      const canEdit = this.getRole() === 'ADMIN' || ev.source === 'custom';
-      const workTypes = global.ProjectBlock.WORK_TYPES.filter(Boolean);
-
-      return `
-        <div class="gcal-modal-bg" id="gcalDetBg">
-          <div class="gcal-modal">
-            <div class="gcal-m-hd">
-              <div style="display:flex;align-items:center;gap:6px;">
-                ${canEdit ? `<button class="gcal-icon-btn" id="gcalDetEdit" title="수정" style="width:32px;height:32px;">${ico('note')}</button>` : ''}
-                ${canEdit ? `<button class="gcal-icon-btn" id="gcalDetDel" title="삭제" style="width:32px;height:32px;color:#f87171;">${ico('trash')}</button>` : ''}
-              </div>
-              <button class="gcal-icon-btn" id="gcalDetClose" style="width:32px;height:32px;">${ico('x')}</button>
+          <div style="font-size:11.5px;color:#a3b0c2;">${ev.allDay ? `종일 (${ev.startDate.slice(5)}~${ev.endDate.slice(5)})` : `${ev.startTime}~${ev.endTime}`}${ev.location ? ' · ' + escHtml(ev.location) : ''}</div>
+          ${ev.memo ? `<div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;word-break:keep-all;">${escHtml(ev.memo)}</div>` : ''}
+          <div class="ucal-row-foot">
+            <div>
+              ${ev.source === 'project' ? `<select class="tag-sel" data-inline-work="${escHtml(ev.id)}" style="font-size:11px;padding:2px 6px;">${workTypes.map((wt) => `<option value="${wt}" ${ev.workType === wt ? 'selected' : ''}>${wt}</option>`).join('')}</select>` : ''}
             </div>
-            <div class="gcal-m-bd">
-              <div style="display:flex;align-items:flex-start;gap:12px;">
-                <span style="width:14px;height:14px;border-radius:4px;background:${ev.color};margin-top:4px;flex-shrink:0;"></span>
-                <div>
-                  <div style="font-size:16px;font-weight:700;color:#f5f5f7;line-height:1.35;word-break:keep-all;">${ev.title}</div>
-                  <div style="font-size:12px;color:#a3b0c2;margin-top:4px;">${dateTxt} · ${timeTxt}</div>
-                </div>
-              </div>
-              <div style="display:flex;align-items:center;gap:12px;color:#cbd5e1;">
-                <span>${ico('calendar')}</span><span>${cal.name}</span>
-              </div>
-              ${ev.location ? `<div style="display:flex;align-items:center;gap:12px;color:#cbd5e1;"><span>${ico('mapPin')}</span><span>${ev.location}</span></div>` : ''}
-              ${ev.memo ? `<div style="display:flex;align-items:flex-start;gap:12px;color:#cbd5e1;"><span>${ico('note')}</span><span style="line-height:1.5;word-break:keep-all;">${ev.memo}</span></div>` : ''}
-            </div>
-            <div class="gcal-m-ft">
-              ${ev.source === 'project' ? `<select id="gcalDetWorkSel" style="padding:6px 10px;border-radius:10px;border:1px solid rgba(52,211,153,0.45);background:rgba(16,185,129,0.20);color:#a7f3d0;font-weight:700;font-size:12px;">${workTypes.map((wt) => `<option value="${wt}" ${ev.workType === wt ? 'selected' : ''}>${wt}</option>`).join('')}</select>` : ''}
-              ${ev.projectId ? `<button class="btn-glass is-active" id="gcalDetGoProj">공사 상세 열기</button>` : ''}
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${canEdit ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" data-edit-ev="${escHtml(ev.id)}">수정</button>` : ''}
+              ${canEdit ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" data-dup-ev="${escHtml(ev.id)}">복제</button>` : ''}
+              ${canEdit ? `<button class="btn-glass is-danger" style="padding:3px 7px;font-size:11px;" data-del-ev="${escHtml(ev.id)}">삭제</button>` : ''}
+              ${ev.projectId ? `<button class="btn-glass is-active" style="padding:3px 7px;font-size:11px;" data-open-proj="${escHtml(ev.projectId)}">공사상세</button>` : ''}
             </div>
           </div>
-        </div>
-      `;
+        </div>`;
+      };
+
+      let out = '';
+      if (holName) out += `<div class="cal-day-hol-pill">공휴일 · ${escHtml(holName)}</div>`;
+      if (prjEvs.length) out += `<div class="ucal-list-sec">공사 일정 · 배관/연결 (${prjEvs.length})</div>${prjEvs.map(renderDayRow).join('')}`;
+      if (customEvs.length) out += `<div class="ucal-list-sec muted">협의 · 회의 일정 (${customEvs.length})</div>${customEvs.map(renderDayRow).join('')}`;
+      if (!prjEvs.length && !customEvs.length) {
+        out += `<div style="text-align:center;padding:22px 8px;color:#a3b0c2;font-size:12px;">이 날짜에 등록된 일정이 없습니다. 위 [+ 일정 등록] 또는 [${this.month}월 목록]을 눌러보세요.</div>`;
+      }
+      return out;
     }
 
     _renderEditorModal(st) {
@@ -861,13 +827,13 @@
         <div class="gcal-modal-bg" id="gcalEdBg">
           <div class="gcal-modal">
             <div class="gcal-m-hd">
-              <button class="gcal-icon-btn" id="gcalEdClose" style="width:32px;height:32px;">${ico('x')}</button>
-              <b style="font-size:14px;">${st.mode === 'edit' ? '일정 수정' : '새 일정 추가'}</b>
+              <button class="btn-glass" id="gcalEdClose" style="padding:5px 8px;">${ico('x')}</button>
+              <b style="font-size:14px;">${st.mode === 'edit' ? '일정 수정' : '새 일정 등록'}</b>
               <button class="btn-glass is-active" id="gcalEdSave" style="padding:6px 14px;border-radius:999px;">저장</button>
             </div>
             <div class="gcal-m-bd">
               ${st.mode === 'create' && projs.length ? `
-                <div class="gcal-vseg" style="width:100%;">
+                <div class="seg" style="width:100%;">
                   <button type="button" class="gcal-ekind ${isPrj ? 'active' : ''}" data-ek="project" style="flex:1;padding:6px;">공사 일정 (공정표 연동)</button>
                   <button type="button" class="gcal-ekind ${!isPrj ? 'active' : ''}" data-ek="custom" style="flex:1;padding:6px;">협의 · 회의 일정</button>
                 </div>` : ''}
@@ -875,7 +841,7 @@
               ${isPrj ? `
                 <div class="gcal-field">
                   <label>연결할 공사</label>
-                  <select id="edProj">${projs.map((p) => `<option value="${p.projectId}" ${p.projectId === st.projectId ? 'selected' : ''}>[${p.region}] ${p.name}</option>`).join('')}</select>
+                  <select id="edProj">${projs.map((p) => `<option value="${p.projectId}" ${p.projectId === st.projectId ? 'selected' : ''}>[${p.region}] ${escHtml(p.name)}</option>`).join('')}</select>
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
                   <div class="gcal-field">
@@ -887,29 +853,25 @@
                   </div>
                   <div class="gcal-field">
                     <label>차수</label>
-                    <select id="edRound">
-                      ${[1,2,3,4,5].map((n) => `<option value="${n}" ${Number(st.roundNo) === n ? 'selected' : ''}>${n}차</option>`).join('')}
-                    </select>
+                    <select id="edRound">${[1,2,3,4,5].map((n) => `<option value="${n}" ${Number(st.roundNo) === n ? 'selected' : ''}>${n}차</option>`).join('')}</select>
                   </div>
                   <div class="gcal-field">
                     <label>구분</label>
-                    <select id="edWorkType">
-                      ${PB.WORK_TYPES.filter(Boolean).map((wt) => `<option value="${wt}" ${st.workType === wt ? 'selected' : ''}>${wt}</option>`).join('')}
-                    </select>
+                    <select id="edWorkType">${PB.WORK_TYPES.filter(Boolean).map((wt) => `<option value="${wt}" ${st.workType === wt ? 'selected' : ''}>${wt}</option>`).join('')}</select>
                   </div>
                 </div>
               ` : `
-                <input id="edTitle" class="gcal-title-inp" placeholder="제목 추가 (예: 조합 협의 회의)" value="${(st.title || '').replace(/"/g, '&quot;')}" />
+                <input id="edTitle" class="gcal-title-inp" placeholder="제목 입력 (예: 조합 협의 회의)" value="${escHtml(st.title || '')}" />
                 <div class="gcal-field">
                   <label>관련 공사 (선택)</label>
                   <select id="edCustomProj">
                     <option value="">(전체 공통)</option>
-                    ${projs.map((p) => `<option value="${p.projectId}" ${p.projectId === st.projectId ? 'selected' : ''}>${p.name}</option>`).join('')}
+                    ${projs.map((p) => `<option value="${p.projectId}" ${p.projectId === st.projectId ? 'selected' : ''}>${escHtml(p.name)}</option>`).join('')}
                   </select>
                 </div>
               `}
 
-              <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">
                 <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;color:#e2e8f0;">
                   <input type="checkbox" id="edAllDay" ${st.allDay ? 'checked' : ''} style="width:auto;" /> 종일
                 </label>
@@ -931,8 +893,8 @@
                 </div>` : ''}
 
               ${!isPrj ? `
-                <div class="gcal-field"><label>장소</label><input type="text" id="edLoc" placeholder="장소 추가" value="${(st.location || '').replace(/"/g, '&quot;')}" /></div>
-                <div class="gcal-field"><label>메모</label><textarea id="edMemo" rows="2" placeholder="협의 내용·안건 입력">${st.memo || ''}</textarea></div>
+                <div class="gcal-field"><label>장소</label><input type="text" id="edLoc" placeholder="장소 입력" value="${escHtml(st.location || '')}" /></div>
+                <div class="gcal-field"><label>메모</label><textarea id="edMemo" rows="2" placeholder="협의 내용·안건 입력">${escHtml(st.memo || '')}</textarea></div>
               ` : `<div style="font-size:11.5px;color:#a7f3d0;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.3);padding:8px 10px;border-radius:10px;">저장하면 <b>공정관리 표</b>의 배관/연결 일정에도 즉시 반영됩니다.</div>`}
             </div>
           </div>
@@ -940,174 +902,335 @@
       `;
     }
 
-    _bind(events) {
+    render() {
+      const CB = global.CalendarBlock;
+      const allEvents = this._allMonthEventsRaw();
+      const ym = this._ymStr();
+      const monthStart = `${ym}-01`;
+      const monthEnd = `${ym}-${String(new Date(this.year, this.month, 0).getDate()).padStart(2, '0')}`;
+      const allInMonth = allEvents.filter((ev) => ev.endDate >= monthStart && ev.startDate <= monthEnd);
+      const visibleEvents = this._filterEvents(allEvents);
+      const visibleInMonth = visibleEvents.filter((ev) => ev.endDate >= monthStart && ev.startDate <= monthEnd);
+      const projects = this.getProjects();
+
+      // 카테고리별 이번 달 건수 계산
+      const cntByCat = { ALL: allInMonth.length };
+      CB.CALENDARS.forEach((c) => {
+        cntByCat[c.id] = allInMonth.filter((ev) => ev.calendarId === c.id).length;
+      });
+
+      const isFiltered = this.catFilter !== 'ALL' || this.projectFilter !== 'ALL';
+      const filterDescParts = [];
+      if (this.catFilter !== 'ALL') filterDescParts.push(CAT_SHORT[this.catFilter] || this.catFilter);
+      if (this.projectFilter !== 'ALL') {
+        const p = this.getBoard().get(this.projectFilter);
+        if (p) filterDescParts.push(p.name);
+      }
+
+      const sideHeading = this.listView === 'month'
+        ? `${this.month}월 일정 (${visibleInMonth.length}건)`
+        : `${formatDateKo(this.selectedIso)}`;
+
+      const isZoomed = this.zoomScale >= 1.25;
+      const slideCls = this.slideDir ? `slide-${this.slideDir}` : '';
+
+      this.el.innerHTML = `
+        <div class="ucal" id="ucalRoot">
+          <!-- 상단 1줄 필터 칩 + 공사 선택 + 등록 버튼 (노조 집행부 앱 방식) -->
+          <div class="ucal-toolbar">
+            <div class="ucal-chips">
+              <button type="button" class="cal-filter-chip ${this.catFilter === 'ALL' ? 'is-active' : ''}" data-cat="ALL">
+                <span>전체</span><span class="cal-filter-cnt">${cntByCat.ALL}</span>
+              </button>
+              ${CB.CALENDARS.map((c) => `
+                <button type="button" class="cal-filter-chip ${this.catFilter === c.id ? 'is-active' : ''}" data-cat="${c.id}">
+                  <span class="cal-filter-dot" style="background:${c.color};"></span>
+                  <span>${CAT_SHORT[c.id] || c.name}</span>
+                  <span class="cal-filter-cnt">${cntByCat[c.id] || 0}</span>
+                </button>
+              `).join('')}
+            </div>
+            <div class="ucal-actions">
+              <select id="ucalProjFilter" class="ucal-proj-sel" title="공사별 필터">
+                <option value="ALL">공사: 전체 보기</option>
+                ${projects.map((p) => `<option value="${p.projectId}" ${this.projectFilter === p.projectId ? 'selected' : ''}>${escHtml(p.name)}</option>`).join('')}
+              </select>
+              <button type="button" class="btn-glass is-active" id="ucalAddBtn" style="height:33px;padding:0 12px;font-size:12px;">${ico('plus')} 일정 등록</button>
+            </div>
+          </div>
+
+          ${isFiltered ? `
+            <div class="cal-active-filter-bar">
+              <span>필터 적용 중: ${escHtml(filterDescParts.join(' · '))} (${visibleInMonth.length}건)</span>
+              <button type="button" class="cal-filter-reset-btn" id="ucalResetFilters">전체보기</button>
+            </div>` : ''}
+
+          <!-- 메인 2단(PC) / 1단(모바일) 레이아웃 -->
+          <div class="ucal-layout">
+            <!-- 좌측/상단: 주 단위 연속바 월간 달력 -->
+            <div id="ucalCalBox" class="ucal-cal-box ${isZoomed ? 'cal-zoom' : ''}" style="--cal-zoom-scale:${this.zoomScale};">
+              <div class="ucal-head">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button type="button" class="btn-glass" id="ucalPrev" style="width:32px;height:32px;padding:0;" aria-label="이전 달">${ico('chevronLeft')}</button>
+                  <span class="ucal-month-title">${this.year}년 ${this.month}월</span>
+                  <button type="button" class="btn-glass" id="ucalNext" style="width:32px;height:32px;padding:0;" aria-label="다음 달">${ico('chevronRight')}</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button type="button" id="calZoomBtn" class="btn-glass ucal-zoom-btn ${this.zoomScale > 1.05 ? 'is-active' : ''}" style="padding:5px 10px;font-size:12px;">${this.zoomScale > 1.05 ? `${Math.round(this.zoomScale * 100)}%` : '확대'}</button>
+                  <button type="button" id="ucalTodayBtn" class="btn-glass" style="padding:5px 10px;font-size:12px;">오늘</button>
+                  <button type="button" id="ucalIcsBtn" class="btn-glass" style="padding:5px 9px;font-size:11.5px;" title="아웃룩 .ics 내보내기">${ico('download')} ICS</button>
+                  <button type="button" id="ucalTapBtn" class="btn-glass" style="padding:5px 9px;font-size:11.5px;" title="태핑 연결 CSV 내보내기">${ico('link')} 태핑</button>
+                </div>
+              </div>
+
+              <div id="calZoomHint" class="cal-zoom-hint ${this.zoomScale <= 1.05 ? 'hidden' : ''}">
+                두 손가락 확대/축소 · 확대 상태에선 좌우 스크롤 · 100%로 줄이면 좌우 스와이프 월 이동
+              </div>
+
+              <div id="calScrollWrap" class="cal-scroll-wrap">
+                <div id="calScrollInner" class="cal-scroll-inner">
+                  <div class="cal-gcal-shell">
+                    <div class="cal-weekdays">
+                      <div style="color:#f87171;">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div style="color:#38bdf8;">토</div>
+                    </div>
+                    <div id="calGrid" class="cal-gcal-body ${slideCls}">
+                      ${this._buildWeekRowsHtml(visibleEvents)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cal-swipe-tip">좌우로 밀어 전달 · 다음달 이동 · 두 손가락 확대 가능</div>
+              <div class="cal-legend">
+                ${CB.CALENDARS.map((c) => `
+                  <span style="display:inline-flex;align-items:center;gap:5px;">
+                    <i class="cal-filter-dot" style="background:${c.color};"></i>${CAT_SHORT[c.id] || c.name}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- 우측/하단: 월간목록(D-Day) ↔ 선택일 상세 패널 -->
+            <div class="ucal-side">
+              <div class="ucal-side-head">
+                <div class="ucal-side-title">${sideHeading}</div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" id="calViewMonthBtn" class="btn-glass ${this.listView === 'month' ? 'is-active' : ''}" style="padding:5px 10px;font-size:11.5px;">${this.month}월 목록</button>
+                  <button type="button" id="calViewDayBtn" class="btn-glass ${this.listView === 'day' ? 'is-active' : ''}" style="padding:5px 10px;font-size:11.5px;">선택일</button>
+                </div>
+              </div>
+              <div id="selectedDayEvents">
+                ${this._renderSideListHtml(visibleEvents, visibleInMonth)}
+              </div>
+            </div>
+          </div>
+
+          ${this.editorState ? this._renderEditorModal(this.editorState) : ''}
+        </div>
+      `;
+
+      this._bind(visibleEvents);
+    }
+
+    _bind(visibleEvents) {
       const root = this.el;
       const byId = (id) => root.querySelector('#' + id);
-      const evMap = Object.fromEntries(events.map((e) => [e.id, e]));
+      const evMap = Object.fromEntries(visibleEvents.map((e) => [e.id, e]));
 
-      byId('gcalMenuBtn').onclick = () => { this.drawerOpen = true; this.render(); };
-      byId('gcalMonthToggle').onclick = () => { this.miniOpen = !this.miniOpen; this.render(); };
-      byId('gcalTodayBtn').onclick = () => this.goToday();
-      byId('gcalSearchToggle').onclick = () => { this.searchOpen = !this.searchOpen; this.render(); if (this.searchOpen) setTimeout(() => byId('gcalSearchInp')?.focus(), 20); };
-      byId('gcalFab').onclick = () => this.openCreate({ startDate: this.selectedIso || this.anchorIso });
-
-      if (byId('gcalResetFilter')) {
-        byId('gcalResetFilter').onclick = () => {
-          this.service.enableAllCalendars();
-          this.searchQuery = '';
-          this.searchOpen = false;
+      // 상단 필터 칩 & 공사 선택 & 전체보기
+      root.querySelectorAll('.cal-filter-chip').forEach((b) => {
+        b.onclick = () => {
+          this.catFilter = b.dataset.cat;
           this.render();
-          this.toast('모든 캘린더 필터를 초기화했습니다.');
+        };
+      });
+      if (byId('ucalProjFilter')) {
+        byId('ucalProjFilter').onchange = (e) => {
+          this.projectFilter = e.target.value;
+          this.render();
+        };
+      }
+      if (byId('ucalResetFilters')) {
+        byId('ucalResetFilters').onclick = () => {
+          this.catFilter = 'ALL';
+          this.projectFilter = 'ALL';
+          this.render();
+          this.toast('필터를 초기화했습니다.');
         };
       }
 
-      byId('gcalZoomOut').onclick = () => this.setZoom(this.zoom - 0.15, true);
-      byId('gcalZoomIn').onclick = () => this.setZoom(this.zoom + 0.15, true);
-      byId('gcalZoomReset').onclick = () => this.setZoom(1.0, true);
+      if (byId('ucalAddBtn')) byId('ucalAddBtn').onclick = () => this.openCreate({ startDate: this.selectedIso });
+      if (byId('ucalPrev')) byId('ucalPrev').onclick = () => this.changeMonth(-1);
+      if (byId('ucalNext')) byId('ucalNext').onclick = () => this.changeMonth(1);
+      if (byId('ucalTodayBtn')) byId('ucalTodayBtn').onclick = () => this.goToday();
+      if (byId('calZoomBtn')) byId('calZoomBtn').onclick = () => this.toggleMobileZoom();
+      if (byId('ucalIcsBtn')) byId('ucalIcsBtn').onclick = () => this.onExportIcs();
+      if (byId('ucalTapBtn')) byId('ucalTapBtn').onclick = () => this.onExportTapCsv();
 
-      if (byId('gcalPrev')) byId('gcalPrev').onclick = () => this.navigate(-1);
-      if (byId('gcalNext')) byId('gcalNext').onclick = () => this.navigate(1);
-      if (byId('gcalMiniPrev')) byId('gcalMiniPrev').onclick = () => this.navigate(-1);
-      if (byId('gcalMiniNext')) byId('gcalMiniNext').onclick = () => this.navigate(1);
+      if (byId('calViewMonthBtn')) byId('calViewMonthBtn').onclick = () => { this.listView = 'month'; this.render(); };
+      if (byId('calViewDayBtn')) byId('calViewDayBtn').onclick = () => { this.listView = 'day'; this.render(); };
 
-      root.querySelectorAll('.gcal-vbtn').forEach((b) => { b.onclick = () => this.setView(b.dataset.v); });
+      // 날짜 셀 클릭 -> 선택일 보기 전환 (타월 날짜면 해당 월로 이동)
+      const selectDate = (ds, isOut) => {
+        this.selectedIso = ds;
+        this.listView = 'day';
+        if (isOut) {
+          const p = ds.split('-').map(Number);
+          this.year = p[0];
+          this.month = p[1];
+        }
+        this.render();
+      };
 
-      if (byId('gcalSearchInp')) byId('gcalSearchInp').oninput = (e) => { this.searchQuery = e.target.value; this.render(); };
-      if (byId('gcalSearchClear')) byId('gcalSearchClear').onclick = () => { this.searchQuery = ''; this.render(); };
-
-      root.querySelectorAll('[data-mini-iso]').forEach((b) => {
-        b.onclick = () => { this.anchorIso = b.dataset.miniIso; this.selectedIso = b.dataset.miniIso; this.miniOpen = false; this.render(); };
-      });
       root.querySelectorAll('[data-cell-iso]').forEach((cell) => {
-        cell.onclick = (e) => {
-          if (e.target.closest('[data-ev-id]')) return;
-          this.selectedIso = cell.dataset.cellIso;
-          this.anchorIso = cell.dataset.cellIso;
+        cell.onclick = () => selectDate(cell.dataset.cellIso, cell.dataset.out === '1');
+      });
+      root.querySelectorAll('[data-more-iso]').forEach((m) => {
+        m.onclick = (e) => { e.stopPropagation(); selectDate(m.dataset.moreIso, m.dataset.out === '1'); };
+      });
+      root.querySelectorAll('[data-bar-ev]').forEach((bar) => {
+        bar.onclick = (e) => {
+          e.stopPropagation();
+          this.selectedIso = bar.dataset.barIso;
+          this.listView = 'day';
           this.render();
         };
       });
-      if (byId('gcalAddOnSel')) byId('gcalAddOnSel').onclick = () => this.openCreate({ startDate: this.selectedIso });
-
-      root.querySelectorAll('[data-tg-day]').forEach((hd) => {
-        hd.onclick = () => { this.anchorIso = hd.dataset.tgDay; this.selectedIso = hd.dataset.tgDay; this.setView('day'); };
-      });
-
-      root.querySelectorAll('[data-slot-iso]').forEach((slot) => {
-        slot.onclick = () => {
-          const h = Number(slot.dataset.slotHour);
-          const pad = (n) => String(n).padStart(2, '0');
-          this.openCreate({
-            entryKind: 'custom', startDate: slot.dataset.slotIso, endDate: slot.dataset.slotIso,
-            allDay: false, startTime: `${pad(h)}:00`, endTime: `${pad(Math.min(23, h + 1))}:00`,
-          });
+      root.querySelectorAll('[data-jump-iso]').forEach((el) => {
+        el.onclick = () => {
+          this.selectedIso = el.dataset.jumpIso;
+          this.listView = 'day';
+          this.render();
         };
       });
 
-      root.querySelectorAll('[data-ev-id]').forEach((el) => {
-        el.onclick = (e) => {
-          e.stopPropagation();
-          const ev = evMap[el.dataset.evId];
-          if (ev) { this.detailEvent = ev; this.render(); }
+      // 선택일/월간목록 내 인라인 구분 드롭다운 · 수정 · 복제 · 삭제 · 공사상세
+      root.querySelectorAll('[data-inline-work]').forEach((sel) => {
+        sel.onchange = (e) => {
+          const ev = evMap[sel.dataset.inlineWork];
+          if (!ev) return;
+          const p = this.getBoard().get(ev.projectId);
+          if (!p) return;
+          p.setSchedule(ev.kind, ev.roundNo, ev.startDate, ev.endDate, e.target.value);
+          this.onMutate();
+          this.render();
+          this.toast(`구분 변경: ${e.target.value}`);
         };
       });
-
-      const ts = byId('gcalTimeScroll');
-      if (ts && !this._scrolledTimeline) {
-        ts.scrollTop = Math.round(8 * 48 * this.zoom - 16);
-        this._scrolledTimeline = true;
-      }
-
-      const swipe = byId('gcalSwipeArea');
-      if (swipe) {
-        swipe.addEventListener('touchstart', (e) => {
-          if (e.touches.length === 2) {
-            this._touchStartX = null;
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            this._pinchStartDist = Math.hypot(dx, dy);
-            this._pinchStartZoom = this.zoom;
-          } else if (e.touches.length === 1) {
-            this._pinchStartDist = null;
-            this._touchStartX = e.touches[0].clientX;
-            this._touchStartY = e.touches[0].clientY;
-          }
-        }, { passive: true });
-
-        swipe.addEventListener('touchmove', (e) => {
-          if (e.touches.length === 2 && this._pinchStartDist) {
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            const dist = Math.hypot(dx, dy);
-            const ratio = dist / this._pinchStartDist;
-            const candidate = Math.round(clamp(this._pinchStartZoom * ratio, 0.7, 1.8) * 10) / 10;
-            if (Math.abs(candidate - this.zoom) >= 0.1) {
-              this.setZoom(candidate, false);
-            }
-          }
-        }, { passive: true });
-
-        swipe.addEventListener('touchend', (e) => {
-          if (e.touches.length < 2) this._pinchStartDist = null;
-          if (this._touchStartX === null) return;
-          const dx = e.changedTouches[0].clientX - this._touchStartX;
-          const dy = e.changedTouches[0].clientY - this._touchStartY;
-          this._touchStartX = null;
-          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && this.view !== 'agenda') {
-            this.navigate(dx < 0 ? 1 : -1);
-          }
-        }, { passive: true });
-
-        swipe.addEventListener('wheel', (e) => {
-          if (e.ctrlKey) {
-            e.preventDefault();
-            this.setZoom(this.zoom + (e.deltaY < 0 ? 0.1 : -0.1), false);
-          }
-        }, { passive: false });
-      }
-
-      if (byId('gcalDrwBg')) byId('gcalDrwBg').onclick = () => { this.drawerOpen = false; this.render(); };
-      root.querySelectorAll('[data-drw-view]').forEach((b) => { b.onclick = () => this.setView(b.dataset.drwView); });
-      root.querySelectorAll('[data-cal-toggle]').forEach((el) => { el.onclick = () => { this.service.toggleCalendar(el.dataset.calToggle); this.render(); }; });
-      if (byId('gcalDrwIcs')) byId('gcalDrwIcs').onclick = () => { this.drawerOpen = false; this.render(); this.onExportIcs(); };
-      if (byId('gcalDrwTap')) byId('gcalDrwTap').onclick = () => { this.drawerOpen = false; this.render(); this.onExportTapCsv(); };
-
-      if (byId('gcalDetBg')) byId('gcalDetBg').onclick = (e) => { if (e.target === byId('gcalDetBg')) { this.detailEvent = null; this.render(); } };
-      if (byId('gcalDetClose')) byId('gcalDetClose').onclick = () => { this.detailEvent = null; this.render(); };
-      if (byId('gcalDetEdit')) byId('gcalDetEdit').onclick = () => this.openEdit(this.detailEvent);
-      if (byId('gcalDetDel')) {
-        byId('gcalDetDel').onclick = () => {
-          const ev = this.detailEvent;
-          if (!confirm('이 일정을 삭제할까요?')) return;
+      root.querySelectorAll('[data-edit-ev]').forEach((btn) => {
+        btn.onclick = () => { const ev = evMap[btn.dataset.editEv]; if (ev) this.openEdit(ev, false); };
+      });
+      root.querySelectorAll('[data-dup-ev]').forEach((btn) => {
+        btn.onclick = () => { const ev = evMap[btn.dataset.dupEv]; if (ev) this.openEdit(ev, true); };
+      });
+      root.querySelectorAll('[data-del-ev]').forEach((btn) => {
+        btn.onclick = () => {
+          const ev = evMap[btn.dataset.delEv];
+          if (!ev || !confirm('이 일정을 삭제할까요?')) return;
           if (ev.source === 'custom') this.service.deleteCustomEvent(ev.id);
-          else { const p = this.getBoard().get(ev.projectId); if (p) p.setSchedule(ev.kind, ev.roundNo, '', '', ''); }
-          this.detailEvent = null;
+          else {
+            const p = this.getBoard().get(ev.projectId);
+            if (p) p.setSchedule(ev.kind, ev.roundNo, '', '', '');
+          }
           this.onMutate();
           this.render();
           this.toast('일정이 삭제되었습니다.');
         };
-      }
-      if (byId('gcalDetWorkSel')) {
-        byId('gcalDetWorkSel').onchange = (e) => {
-          const ev = this.detailEvent;
-          const p = this.getBoard().get(ev.projectId);
-          if (!p) return;
-          const next = e.target.value;
-          p.setSchedule(ev.kind, ev.roundNo, ev.startDate, ev.endDate, next);
-          this.onMutate();
-          this.detailEvent = this._getEvents().find((x) => x.id === ev.id) || null;
-          this.render();
-          this.toast(`구분 변경: ${next}`);
+      });
+      root.querySelectorAll('[data-open-proj]').forEach((btn) => {
+        btn.onclick = () => this.onOpenProject(btn.dataset.openProj);
+      });
+
+      // 두 손가락 핀치 확대/축소 + 1손가락 좌우 스와이프 월 이동 (노조 집행부 앱 v2.38.1 엔진)
+      const wrap = byId('calScrollWrap');
+      const box = byId('ucalCalBox');
+      if (wrap && box) {
+        let pinchActive = false;
+        let startDist = 0;
+        let startScale = 1;
+        let anchorRatioX = 0.5;
+        let swipeActive = false;
+        let swipeLocked = false;
+        let swipeStartX = 0;
+        let swipeStartY = 0;
+        let swipeLastX = 0;
+        let swipeStartTime = 0;
+
+        const touchDist = (t0, t1) => Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        const resetSwipe = () => {
+          const grid = byId('calGrid');
+          if (grid) { grid.classList.remove('is-swiping'); grid.style.transform = ''; }
         };
-      }
-      if (byId('gcalDetGoProj')) {
-        byId('gcalDetGoProj').onclick = () => {
-          const pid = this.detailEvent.projectId;
-          this.detailEvent = null;
-          this.render();
-          this.onOpenProject(pid);
+
+        wrap.addEventListener('touchstart', (ev) => {
+          if (ev.touches && ev.touches.length === 2) {
+            swipeActive = false; swipeLocked = false; resetSwipe();
+            pinchActive = true;
+            box.classList.add('cal-pinching');
+            startDist = Math.max(10, touchDist(ev.touches[0], ev.touches[1]));
+            startScale = this.zoomScale || 1;
+            const rect = wrap.getBoundingClientRect();
+            const midX = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+            const contentX = wrap.scrollLeft + (midX - rect.left);
+            anchorRatioX = wrap.scrollWidth > 0 ? (contentX / wrap.scrollWidth) : 0.5;
+            return;
+          }
+          if (ev.touches && ev.touches.length === 1 && this.zoomScale <= 1.05 && wrap.scrollLeft <= 2) {
+            swipeActive = true; swipeLocked = false;
+            swipeStartX = ev.touches[0].clientX;
+            swipeStartY = ev.touches[0].clientY;
+            swipeLastX = swipeStartX;
+            swipeStartTime = Date.now();
+          }
+        }, { passive: true });
+
+        wrap.addEventListener('touchmove', (ev) => {
+          if (pinchActive && ev.touches && ev.touches.length === 2) {
+            ev.preventDefault();
+            const dist = touchDist(ev.touches[0], ev.touches[1]);
+            this.applyZoomScale(startScale * (dist / startDist), anchorRatioX);
+            return;
+          }
+          if (!swipeActive || !ev.touches || ev.touches.length !== 1) return;
+          const dx = ev.touches[0].clientX - swipeStartX;
+          const dy = ev.touches[0].clientY - swipeStartY;
+          swipeLastX = ev.touches[0].clientX;
+          if (!swipeLocked) {
+            if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+            if (Math.abs(dx) > Math.abs(dy) * 1.3) swipeLocked = true;
+            else { swipeActive = false; return; }
+          }
+          ev.preventDefault();
+          const grid = byId('calGrid');
+          if (grid) {
+            const offset = Math.max(-72, Math.min(72, Math.round(dx * 0.36)));
+            grid.classList.add('is-swiping');
+            grid.style.transform = `translateX(${offset}px)`;
+          }
+        }, { passive: false });
+
+        const endTouch = () => {
+          if (pinchActive) {
+            pinchActive = false;
+            box.classList.remove('cal-pinching');
+            if (this.zoomScale < 1.14) this.applyZoomScale(1.0);
+          }
+          if (swipeActive) {
+            const dx = swipeLastX - swipeStartX;
+            const elapsed = Date.now() - swipeStartTime;
+            const wasLocked = swipeLocked;
+            swipeActive = false; swipeLocked = false;
+            resetSwipe();
+            if (wasLocked && (Math.abs(dx) >= 48 || (Math.abs(dx) >= 30 && elapsed < 260))) {
+              this.changeMonth(dx < 0 ? 1 : -1);
+            }
+          }
         };
+        wrap.addEventListener('touchend', endTouch, { passive: true });
+        wrap.addEventListener('touchcancel', endTouch, { passive: true });
       }
 
+      // 일정 등록/수정 모달 바인딩
       if (byId('gcalEdBg')) byId('gcalEdBg').onclick = (e) => { if (e.target === byId('gcalEdBg')) { this.editorState = null; this.render(); } };
       if (byId('gcalEdClose')) byId('gcalEdClose').onclick = () => { this.editorState = null; this.render(); };
       root.querySelectorAll('.gcal-ekind').forEach((b) => { b.onclick = () => { this.editorState.entryKind = b.dataset.ek; this.render(); }; });
@@ -1155,7 +1278,10 @@
               else this.service.addCustomEvent(payload);
               this.toast('일정이 저장되었습니다.');
             }
-            this.selectedIso = sd; this.anchorIso = sd; this.editorState = null; this.render();
+            const p = sd.split('-').map(Number);
+            this.year = p[0]; this.month = p[1];
+            this.selectedIso = sd; this.editorState = null;
+            this.render();
           } catch (err) { this.toast('오류: ' + err.message); }
         };
       }
