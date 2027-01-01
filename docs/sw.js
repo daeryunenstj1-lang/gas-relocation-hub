@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gas-relocation-app-v7';
+const CACHE_NAME = 'gas-relocation-app-v8';
 const ASSETS = [
   './',
   './index.html',

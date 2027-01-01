@@ -219,7 +219,7 @@
 
         /* Left Drawer */
         .gcal-drawer-bg { position:fixed; inset:0; background:rgba(0,0,0,0.38); z-index:45; }
-        .gcal-drawer { position:fixed; top:0; left:0; bottom:0; width:min(290px,84vw); background:#fff; z-index:46; box-shadow:6px 0 24px rgba(0,0,0,0.2); display:flex; flex-direction:column; overflow-y:auto; padding-bottom:24px; }
+        .gcal-drawer { position:fixed; top:0; left:0; bottom:0; width:min(290px,84%); background:#fff; z-index:46; box-shadow:6px 0 24px rgba(0,0,0,0.2); display:flex; flex-direction:column; overflow-y:auto; padding-bottom:24px; }
         .gcal-drw-logo { padding:16px 18px 12px; font-size:17px; font-weight:700; color:#1f1f1f; border-bottom:1px solid #e8eaed; display:flex; align-items:center; gap:8px; }
         .gcal-drw-item { border:none; background:transparent; width:calc(100% - 16px); margin:2px 8px; padding:10px 14px; border-radius:999px; display:flex; align-items:center; gap:14px; font-size:13.5px; font-weight:600; color:#3c4043; cursor:pointer; text-align:left; }
         .gcal-drw-item:hover { background:#f1f3f4; }
@@ -242,7 +242,7 @@
 
         /* Modals */
         .gcal-modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.42); z-index:55; display:flex; align-items:center; justify-content:center; padding:12px; }
-        .gcal-modal { background:#fff; border-radius:16px; width:min(440px,100%); max-height:88dvh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 16px 40px rgba(0,0,0,0.24); }
+        .gcal-modal { background:#fff; border-radius:16px; width:min(440px,100%); max-height:88%; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 16px 40px rgba(0,0,0,0.24); }
         .gcal-m-hd { padding:12px 16px; border-bottom:1px solid #e8eaed; display:flex; align-items:center; justify-content:space-between; gap:8px; }
         .gcal-m-bd { padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; font-size:13px; }
         .gcal-m-ft { padding:10px 16px; border-top:1px solid #e8eaed; display:flex; justify-content:flex-end; gap:8px; background:#fafafa; }
@@ -250,11 +250,9 @@
         .gcal-field input, .gcal-field select, .gcal-field textarea { width:100%; padding:8px 10px; border:1px solid #dadce0; border-radius:8px; background:#f8f9fa; font-size:13px; }
         .gcal-title-inp { width:100%; border:none; border-bottom:2px solid #1a73e8; border-radius:0; background:transparent; padding:6px 2px; font-size:18px; font-weight:600; outline:none; }
 
-        @media (max-width: 720px) {
-          .gcal-desk-only { display:none !important; }
-          .gcal-modal-bg { align-items:flex-end; padding:0; }
-          .gcal-modal { width:100%; border-radius:18px 18px 0 0; max-height:90dvh; }
-        }
+        html.mode-portrait .gcal-desk-only { display:none !important; }
+        html.mode-portrait .gcal-modal-bg { align-items:flex-end; padding:0; }
+        html.mode-portrait .gcal-modal { width:100%; border-radius:18px 18px 0 0; max-height:90%; }
       `;
       document.head.appendChild(st);
     }
