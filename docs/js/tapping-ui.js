@@ -1,0 +1,660 @@
+/**
+ * My Glass App OS — 천공 및 차단작업 신청현황 UI 컨트롤러 (tapping-ui.js)
+ *
+ * 설계 원칙:
+ * - 단일 반투명 글래스 패널 내부 평탄화 구분선 레이아웃 (중첩 박스 0개)
+ * - UI 컬러 이모티콘 0개 (window.GlassKit.ico Apple SF 단색 라인 SVG 전용)
+ * - 현업 시트 2대 구조 100% 반영:
+ *   1) 신청현황 요약 (월별·입력주체별 현황표 + 향후 14일 이내 예정 작업)
+ *   2) 월별 일자 원장 (1일~말일 공휴일·복수작업 전개, PC 엑셀형 / 모바일 카드형, 25개 항목 편집 모달)
+ * - 진행상태 변경 시 연동된 공정관리표(conn_1..5)와 스마트 캘린더에 즉시 양방향 반영
+ */
+(function (global) {
+  'use strict';
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function statusCls(st) {
+    if (st === '작업완료' || st === '완료' || st === '수납완료' || st === '발급완료') return 'c-done';
+    if (st === '일정확정' || st === '신청중') return 'c-prog';
+    if (st === '미완료' || st === '미수납' || st === '보류') return 'c-req';
+    return '';
+  }
+
+  function optsHtml(list, cur) {
+    return list.map((v) => `<option value="${escHtml(v)}" ${v === cur ? 'selected' : ''}>${escHtml(v || '-')}</option>`).join('');
+  }
+
+  class TappingUI {
+    constructor(mountEl, opts = {}) {
+      this.mount = mountEl;
+      this.getLedger = opts.getLedger;
+      this.getBoard = opts.getBoard;
+      this.getProjects = opts.getProjects;
+      this.getRole = opts.getRole || (() => 'ADMIN');
+      this.getHoliday = opts.getHoliday || (() => null);
+      this.isPortrait = opts.isPortrait || (() => window.innerWidth <= 680);
+      this.onMutate = opts.onMutate || (() => {});
+      this.onOpenProject = opts.onOpenProject || (() => {});
+      this.onExportCsv = opts.onExportCsv || (() => {});
+      this.toast = opts.toast || (() => {});
+
+      const now = new Date();
+      this.subView = 'month'; // 'summary' | 'month'
+      this.year = now.getFullYear();
+      this.month = now.getMonth() + 1;
+      this.filterApplicant = 'ALL';
+      this.filterStatus = 'ALL';
+      this.onlyActiveDays = false;
+      this.showSpecCols = true;
+      this.showCostCols = false;
+      this.editingId = null;
+      this.editingDefaultDate = '';
+
+      this._bindDelegation();
+    }
+
+    ico(name) {
+      return (global.GlassKit && global.GlassKit.ico) ? global.GlassKit.ico(name) : '';
+    }
+
+    _syncStatusToProject(req) {
+      if (!req || !req.projectId || !req.connRound) return;
+      const board = this.getBoard ? this.getBoard() : null;
+      if (!board) return;
+      const proj = board.get(req.projectId);
+      if (!proj) return;
+      const sc = proj.schedules && proj.schedules[`conn_${req.connRound}`];
+      if (!sc || sc.isEmpty) return;
+      const TB = global.TappingBlock;
+      const nextWorkType = TB.projectWorkTypeFromStatus(req.status);
+      if (sc.workType !== nextWorkType) {
+        try {
+          proj.setSchedule('연결', req.connRound, sc.startDate, sc.endDate, nextWorkType);
+        } catch (_) {}
+      }
+    }
+
+    _bindDelegation() {
+      this.mount.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-tp-act]');
+        if (!btn) return;
+        const act = btn.dataset.tpAct;
+        const TB = global.TappingBlock;
+        const ledger = this.getLedger();
+
+        if (act === 'subview') {
+          this.subView = btn.dataset.val;
+          this.render();
+        } else if (act === 'prev-month') {
+          this.month--;
+          if (this.month < 1) { this.month = 12; this.year--; }
+          this.render();
+        } else if (act === 'next-month') {
+          this.month++;
+          if (this.month > 12) { this.month = 1; this.year++; }
+          this.render();
+        } else if (act === 'today-month') {
+          const d = new Date();
+          this.year = d.getFullYear();
+          this.month = d.getMonth() + 1;
+          this.render();
+        } else if (act === 'jump-month') {
+          const ym = btn.dataset.ym || '';
+          const m = ym.match(/^(\d{4})-(\d{2})$/);
+          if (m) {
+            this.year = Number(m[1]);
+            this.month = Number(m[2]);
+            this.subView = 'month';
+            this.render();
+          }
+        } else if (act === 'toggle-active-days') {
+          this.onlyActiveDays = !this.onlyActiveDays;
+          this.render();
+        } else if (act === 'toggle-spec') {
+          this.showSpecCols = !this.showSpecCols;
+          this.render();
+        } else if (act === 'toggle-cost') {
+          this.showCostCols = !this.showCostCols;
+          this.render();
+        } else if (act === 'sync-projects') {
+          const projects = this.getProjects ? this.getProjects() : [];
+          const res = ledger.syncFromProjects(projects, '안전지원팀');
+          this.onMutate();
+          this.render();
+          this.toast(`공정표 연결 자동전개 완료 (신규 ${res.created}건 · 갱신 ${res.updated}건)`);
+        } else if (act === 'export-csv') {
+          this.onExportCsv(this.year, this.month);
+        } else if (act === 'open-new') {
+          this.editingId = 'NEW';
+          this.editingDefaultDate = btn.dataset.date || `${this.year}-${pad2(this.month)}-${pad2(Math.min(28, new Date().getDate()))}`;
+          this.render();
+        } else if (act === 'open-edit') {
+          this.editingId = btn.dataset.id;
+          this.render();
+        } else if (act === 'close-modal') {
+          this.editingId = null;
+          this.render();
+        } else if (act === 'save-modal') {
+          this._saveModalForm();
+        } else if (act === 'delete-item') {
+          const id = btn.dataset.id;
+          if (!id || !confirm('이 천공·차단 신청 건을 삭제할까요?')) return;
+          ledger.remove(id);
+          this.editingId = null;
+          this.onMutate();
+          this.render();
+          this.toast('천공 신청 건을 삭제했습니다.');
+        } else if (act === 'open-linked-project') {
+          const pid = btn.dataset.pid;
+          this.editingId = null;
+          this.render();
+          if (pid) this.onOpenProject(pid);
+        } else if (act === 'quick-add-preset' && TB) {
+          this.editingId = 'NEW';
+          this.editingDefaultDate = btn.dataset.date || `${this.year}-${pad2(this.month)}-01`;
+          this.render();
+        }
+      });
+
+      this.mount.addEventListener('change', (e) => {
+        const el = e.target.closest('[data-tp-chg]');
+        if (!el) return;
+        const kind = el.dataset.tpChg;
+        const ledger = this.getLedger();
+
+        if (kind === 'filter-applicant') {
+          this.filterApplicant = el.value;
+          this.render();
+        } else if (kind === 'filter-status') {
+          this.filterStatus = el.value;
+          this.render();
+        } else if (kind === 'inline-status') {
+          const req = ledger.update(el.dataset.id, { status: el.value });
+          if (req) {
+            this._syncStatusToProject(req);
+            this.onMutate();
+            this.render();
+            this.toast(`진행상태 → ${el.value}${req.projectId ? ' (공정표·달력 연동)' : ''}`);
+          }
+        } else if (kind === 'inline-permit') {
+          const req = ledger.update(el.dataset.id, { permitStatus: el.value });
+          if (req) {
+            this.onMutate();
+            this.render();
+            this.toast(`위허신 → ${el.value}`);
+          }
+        } else if (kind === 'inline-hour') {
+          const field = el.dataset.field;
+          const req = ledger.update(el.dataset.id, { [field]: el.value });
+          if (req) {
+            this.onMutate();
+            this.render();
+          }
+        }
+      });
+    }
+
+    _saveModalForm() {
+      const form = this.mount.querySelector('#tpEditForm');
+      if (!form) return;
+      const val = (name) => {
+        const el = form.querySelector(`[name="${name}"]`);
+        return el ? el.value.trim() : '';
+      };
+      const date = val('date');
+      const title = val('title');
+      if (!date || !title) {
+        this.toast('일자와 공사명(작업위치)을 입력해 주세요.');
+        return;
+      }
+
+      const patch = {
+        date,
+        startHour: val('startHour'),
+        endHour: val('endHour'),
+        applicantType: val('applicantType'),
+        applicantName: val('applicantName'),
+        workType: val('workType'),
+        region: val('region'),
+        title,
+        status: val('status'),
+        permitStatus: val('permitStatus'),
+        pressure: val('pressure'),
+        material: val('material'),
+        oldDiameter: val('oldDiameter'),
+        newDiameter: val('newDiameter'),
+        connType: val('connType'),
+        bypass: val('bypass'),
+        contractor: val('contractor'),
+        workCost: val('workCost'),
+        paymentStatus: val('paymentStatus'),
+        paidDate: val('paidDate'),
+        costType: val('costType'),
+        taxInvoice: val('taxInvoice'),
+        note: val('note'),
+      };
+
+      const ledger = this.getLedger();
+      let saved = null;
+      if (this.editingId === 'NEW') {
+        saved = ledger.add(patch);
+        this.toast('천공·차단 작업 신청이 등록되었습니다.');
+      } else {
+        saved = ledger.update(this.editingId, patch);
+        this._syncStatusToProject(saved);
+        this.toast('천공·차단 작업 내용이 저장되었습니다.');
+      }
+
+      if (saved && saved.date) {
+        this.year = Number(saved.date.slice(0, 4));
+        this.month = Number(saved.date.slice(5, 7));
+      }
+      this.editingId = null;
+      this.onMutate();
+      this.render();
+    }
+
+    _filteredMonthRows(ledger) {
+      const rows = ledger.monthGridRows(this.year, this.month, this.getHoliday);
+      return rows.filter((r) => {
+        if (!r.item) {
+          return !this.onlyActiveDays && this.filterApplicant === 'ALL' && this.filterStatus === 'ALL';
+        }
+        if (this.filterApplicant !== 'ALL' && r.item.applicantType !== this.filterApplicant) return false;
+        if (this.filterStatus !== 'ALL' && r.item.status !== this.filterStatus) return false;
+        return true;
+      });
+    }
+
+    _renderSummaryView(ledger) {
+      const TB = global.TappingBlock;
+      const sum = ledger.summary();
+      const baseMonths = [];
+      for (let offset = -1; offset <= 2; offset++) {
+        const d = new Date(this.year, this.month - 1 + offset, 1);
+        baseMonths.push(`${d.getFullYear()}-${pad2(d.getMonth() + 1)}`);
+      }
+      const monthly = ledger.monthlySummary(baseMonths);
+      const todayYmd = `${new Date().getFullYear()}-${pad2(new Date().getMonth() + 1)}-${pad2(new Date().getDate())}`;
+      const upcoming = ledger.upcoming14Days(todayYmd);
+
+      return `
+        <div class="scroll-body">
+          <div class="kpi-grid-4">
+            <div class="kpi-box"><small>전체 신청</small><b>${sum.total}건</b></div>
+            <div class="kpi-box"><small>신청중</small><b style="color:var(--warn);">${sum.requested}건</b></div>
+            <div class="kpi-box"><small>일정확정</small><b style="color:var(--info);">${sum.confirmed}건</b></div>
+            <div class="kpi-box"><small>작업완료 · 위허신미완</small><b><span style="color:var(--accent);">${sum.completed}</span> / <span style="color:#fca5a5;">${sum.permitPending}</span></b></div>
+          </div>
+
+          <div class="tools-sec-title">${this.ico('board')} 1. 월별 · 입력주체별 신청현황 요약</div>
+          <div style="overflow-x:auto;">
+            <table class="sheet" style="width:100%;min-width:560px;">
+              <thead>
+                <tr>
+                  <th style="text-align:left;padding-left:10px;">연·월</th>
+                  <th>전체</th>
+                  <th>안전지원팀</th>
+                  <th>공사관리팀</th>
+                  <th>외부업체</th>
+                  <th>신청중</th>
+                  <th>일정확정</th>
+                  <th>작업완료</th>
+                  <th>이동</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${monthly.map((m) => `
+                  <tr>
+                    <td style="text-align:left;padding-left:10px;font-weight:700;">${escHtml(m.label)}</td>
+                    <td><b>${m.total}</b></td>
+                    <td>${m.safety}</td>
+                    <td>${m.construction}</td>
+                    <td>${m.external}</td>
+                    <td class="${m.requested ? 'c-req' : ''}">${m.requested}</td>
+                    <td class="${m.confirmed ? 'c-prog' : ''}">${m.confirmed}</td>
+                    <td class="${m.completed ? 'c-done' : ''}">${m.completed}</td>
+                    <td><button class="btn-glass" style="padding:3px 8px;font-size:11px;" data-tp-act="jump-month" data-ym="${escHtml(m.ym)}">열기 ${this.ico('chevronRight')}</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="tools-sec-title">${this.ico('clock')} 2. 향후 14일 이내 천공·차단 예정 작업 (${upcoming.length}건)</div>
+          ${upcoming.length ? upcoming.map((it) => `
+            <div class="list-row">
+              <div class="card-top">
+                <div class="card-title" data-tp-act="open-edit" data-id="${escHtml(it.id)}" style="cursor:pointer;">
+                  <span style="color:var(--accent);margin-right:6px;">${TB.formatMd(it.date)}(${it.dow})</span>${escHtml(it.title)}
+                </div>
+                <select class="pill-sel ${statusCls(it.status)}" data-tp-chg="inline-status" data-id="${escHtml(it.id)}">
+                  ${optsHtml(TB.STATUSES, it.status)}
+                </select>
+              </div>
+              <div class="card-meta">
+                <span>${escHtml(it.timeRange)}${it.isNightWork ? ' (야간)' : ''} · ${escHtml(it.applicantType)} · ${escHtml(it.workType)}${it.region ? ' · ' + escHtml(it.region) : ''}</span>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span style="font-size:11px;color:var(--muted);">위허신</span>
+                  <select class="tag-sel ${statusCls(it.permitStatus)}" data-tp-chg="inline-permit" data-id="${escHtml(it.id)}">
+                    ${optsHtml(TB.PERMIT_STATUSES, it.permitStatus)}
+                  </select>
+                  <button class="btn-glass" style="padding:3px 8px;font-size:11px;" data-tp-act="open-edit" data-id="${escHtml(it.id)}">상세</button>
+                </div>
+              </div>
+            </div>
+          `).join('') : `<div class="list-row" style="color:var(--muted);font-size:12px;">향후 14일 이내 예정된 천공·차단 작업이 없습니다. 상단 [공정표 자동전개] 또는 [+ 신청 등록]을 눌러 추가해 보세요.</div>`}
+        </div>
+      `;
+    }
+
+    _renderMonthView(ledger) {
+      const TB = global.TappingBlock;
+      const rows = this._filteredMonthRows(ledger);
+      const portrait = this.isPortrait();
+      const monthCount = ledger.all().filter((x) => x.yearMonth === `${this.year}-${pad2(this.month)}`).length;
+
+      const subBar = `
+        <div class="filter-bar" style="border-top:none;padding-top:6px;padding-bottom:6px;">
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+            <button class="btn-glass" style="padding:4px 7px;" data-tp-act="prev-month" title="이전 달">${this.ico('chevronLeft')}</button>
+            <b style="font-size:13px;min-width:86px;text-align:center;">${this.year}년 ${this.month}월</b>
+            <button class="btn-glass" style="padding:4px 7px;" data-tp-act="next-month" title="다음 달">${this.ico('chevronRight')}</button>
+            <button class="btn-glass" style="padding:4px 8px;font-size:11px;" data-tp-act="today-month">오늘</button>
+          </div>
+          <select class="inp" style="padding:4px 8px;font-size:11.5px;" data-tp-chg="filter-applicant">
+            <option value="ALL" ${this.filterApplicant === 'ALL' ? 'selected' : ''}>전체 주체</option>
+            ${TB.APPLICANT_TYPES.map((t) => `<option value="${t}" ${this.filterApplicant === t ? 'selected' : ''}>${t}</option>`).join('')}
+          </select>
+          <select class="inp" style="padding:4px 8px;font-size:11.5px;" data-tp-chg="filter-status">
+            <option value="ALL" ${this.filterStatus === 'ALL' ? 'selected' : ''}>전체 상태</option>
+            ${TB.STATUSES.map((s) => `<option value="${s}" ${this.filterStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+          <button class="chip ${this.onlyActiveDays ? 'on' : ''}" data-tp-act="toggle-active-days">작업일만 (${monthCount})</button>
+          ${portrait ? '' : `
+            <button class="chip ${this.showSpecCols ? 'on' : ''}" data-tp-act="toggle-spec">배관제원</button>
+            <button class="chip ${this.showCostCols ? 'on' : ''}" data-tp-act="toggle-cost">비용·정산</button>
+          `}
+        </div>
+      `;
+
+      if (portrait) {
+        const cards = rows.map((r) => {
+          const it = r.item;
+          const isRed = r.dowIdx === 0 || Boolean(r.holiday);
+          const isSat = r.dowIdx === 6 && !r.holiday;
+          const dayColor = isRed ? '#f87171' : isSat ? '#60a5fa' : 'var(--muted)';
+
+          if (!it) {
+            return `
+              <div class="list-row" style="padding:7px 2px;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;">
+                <div style="font-size:12px;color:${dayColor};display:flex;align-items:center;gap:6px;">
+                  <b>${escHtml(r.dayLabel)}</b><span>(${r.dow})</span>
+                  ${r.holiday ? `<span class="pill c-err" style="font-size:10px;padding:1px 6px;">${escHtml(r.holiday)}</span>` : ''}
+                </div>
+                <button class="btn-glass" style="padding:2px 8px;font-size:11px;color:var(--muted);" data-tp-act="open-new" data-date="${escHtml(r.date)}">${this.ico('plus')} 신청</button>
+              </div>`;
+          }
+
+          const specParts = [it.pressure, it.material, it.oldDiameter && it.newDiameter ? `${it.oldDiameter}→${it.newDiameter}` : (it.oldDiameter || it.newDiameter), it.connType, it.bypass ? `패스:${it.bypass}` : ''].filter(Boolean);
+          return `
+            <div class="list-row">
+              <div class="card-top">
+                <div class="card-title" data-tp-act="open-edit" data-id="${escHtml(it.id)}" style="cursor:pointer;">
+                  <span style="color:${isRed ? '#f87171' : 'var(--accent)'};font-size:12px;margin-right:6px;">${TB.formatMd(it.date)}(${it.dow})</span>${escHtml(it.title)}
+                </div>
+                <select class="pill-sel ${statusCls(it.status)}" data-tp-chg="inline-status" data-id="${escHtml(it.id)}">
+                  ${optsHtml(TB.STATUSES, it.status)}
+                </select>
+              </div>
+              <div class="card-meta">
+                <span>${escHtml(it.timeRange)}${it.isNightWork ? ' 야간' : ''} · ${escHtml(it.applicantType)} · ${escHtml(it.workType)}${it.region ? ' · ' + escHtml(it.region) : ''}</span>
+                ${it.contractor ? `<span>${escHtml(it.contractor)}</span>` : ''}
+              </div>
+              ${specParts.length ? `<div style="font-size:11.5px;color:var(--info);">${escHtml(specParts.join(' · '))}</div>` : ''}
+              <div class="card-foot">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span style="font-size:11px;color:var(--muted);">위허신</span>
+                  <select class="tag-sel ${statusCls(it.permitStatus)}" data-tp-chg="inline-permit" data-id="${escHtml(it.id)}">
+                    ${optsHtml(TB.PERMIT_STATUSES, it.permitStatus)}
+                  </select>
+                  ${it.costType ? `<span class="tag">${escHtml(it.costType)}${it.workCost ? ' ' + escHtml(it.workCost) : ''}</span>` : ''}
+                  ${it.paymentStatus ? `<span class="pill ${statusCls(it.paymentStatus)}" style="font-size:10.5px;">${escHtml(it.paymentStatus)}</span>` : ''}
+                </div>
+                <button class="btn-glass is-active" style="padding:4px 9px;font-size:11px;" data-tp-act="open-edit" data-id="${escHtml(it.id)}">편집</button>
+              </div>
+            </div>`;
+        }).join('');
+
+        return `${subBar}<div class="scroll-body">${cards || `<div style="text-align:center;padding:40px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</div>`}</div>`;
+      }
+
+      // PC / 가로 엑셀형 원장 (현업 25개 칼럼)
+      const head = `
+        <tr>
+          <th class="sticky-1" style="min-width:86px;max-width:94px;">일자</th>
+          <th style="width:34px;">요일</th>
+          <th style="width:58px;">요청</th>
+          <th style="width:58px;">종료</th>
+          <th style="width:76px;">신청구분</th>
+          <th style="width:62px;">작업</th>
+          <th style="width:68px;">지역</th>
+          <th style="min-width:210px;text-align:left;padding-left:8px;">공사명(작업위치)</th>
+          <th style="width:78px;">진행상태</th>
+          <th style="width:72px;">위허신</th>
+          ${this.showSpecCols ? `
+            <th style="width:54px;">압력</th>
+            <th style="width:54px;">재질</th>
+            <th style="width:60px;">기존관경</th>
+            <th style="width:60px;">신설관경</th>
+            <th style="width:68px;">연결구분</th>
+            <th style="width:58px;">바이패스</th>
+            <th style="width:84px;">시공사</th>
+          ` : ''}
+          ${this.showCostCols ? `
+            <th style="width:84px;">작업비용</th>
+            <th style="width:72px;">수납확인</th>
+            <th style="width:78px;">입금일</th>
+            <th style="width:58px;">비용구분</th>
+            <th style="width:72px;">세금계산서</th>
+          ` : ''}
+          <th style="min-width:110px;">비고</th>
+        </tr>
+      `;
+
+      const body = rows.map((r) => {
+        const it = r.item;
+        const isRed = r.dowIdx === 0 || Boolean(r.holiday);
+        const isSat = r.dowIdx === 6 && !r.holiday;
+        const dayColor = isRed ? '#f87171' : isSat ? '#60a5fa' : 'var(--text)';
+        const colCount = 11 + (this.showSpecCols ? 7 : 0) + (this.showCostCols ? 5 : 0);
+
+        if (!it) {
+          return `
+            <tr style="${r.holiday ? 'background:rgba(248,113,113,0.06);' : ''}">
+              <td class="sticky-1" style="color:${dayColor};font-weight:700;">${escHtml(r.dayLabel)}</td>
+              <td style="color:${dayColor};">${r.dow}</td>
+              <td colspan="${colCount - 3}" style="text-align:left;padding-left:10px;color:${r.holiday ? '#fca5a5' : 'var(--muted)'};font-size:11.5px;">
+                ${r.holiday ? `[휴일] ${escHtml(r.holiday)}` : ''}
+              </td>
+              <td>
+                <button class="btn-glass" style="padding:2px 7px;font-size:10.5px;color:var(--muted);" data-tp-act="open-new" data-date="${escHtml(r.date)}">${this.ico('plus')} 신청</button>
+              </td>
+            </tr>`;
+        }
+
+        return `
+          <tr>
+            <td class="sticky-1" style="color:${dayColor};font-weight:700;">${escHtml(r.dayLabel)}</td>
+            <td style="color:${dayColor};">${r.dow}</td>
+            <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="startHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.startHour)}</select></td>
+            <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="endHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.endHour)}</select></td>
+            <td>${escHtml(it.applicantType)}</td>
+            <td>${escHtml(it.workType)}</td>
+            <td>${escHtml(it.region)}</td>
+            <td style="text-align:left;padding-left:8px;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="클릭하여 25개 항목 편집">
+              <span style="font-weight:700;color:var(--text);">${escHtml(it.title)}</span>
+              ${it.isNightWork ? `<span class="tag" style="margin-left:5px;color:#fbbf24;">야간</span>` : ''}
+            </td>
+            <td class="edit ${statusCls(it.status)}" style="padding:0;">
+              <select class="cell-sel" data-tp-chg="inline-status" data-id="${escHtml(it.id)}">${optsHtml(TB.STATUSES, it.status)}</select>
+            </td>
+            <td class="edit ${statusCls(it.permitStatus)}" style="padding:0;">
+              <select class="cell-sel" data-tp-chg="inline-permit" data-id="${escHtml(it.id)}">${optsHtml(TB.PERMIT_STATUSES, it.permitStatus)}</select>
+            </td>
+            ${this.showSpecCols ? `
+              <td>${escHtml(it.pressure)}</td>
+              <td>${escHtml(it.material)}</td>
+              <td>${escHtml(it.oldDiameter)}</td>
+              <td>${escHtml(it.newDiameter)}</td>
+              <td>${escHtml(it.connType)}</td>
+              <td>${escHtml(it.bypass)}</td>
+              <td>${escHtml(it.contractor)}</td>
+            ` : ''}
+            ${this.showCostCols ? `
+              <td>${escHtml(it.workCost)}</td>
+              <td class="${statusCls(it.paymentStatus)}">${escHtml(it.paymentStatus)}</td>
+              <td>${escHtml(it.paidDate)}</td>
+              <td>${escHtml(it.costType)}</td>
+              <td class="${statusCls(it.taxInvoice)}">${escHtml(it.taxInvoice)}</td>
+            ` : ''}
+            <td style="text-align:left;padding-left:6px;color:var(--muted);cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}">${escHtml(it.note)}</td>
+          </tr>`;
+      }).join('');
+
+      return `
+        ${subBar}
+        <div class="grid-wrap">
+          <table class="sheet">
+            <thead>${head}</thead>
+            <tbody>${body || `<tr><td colspan="20" style="padding:36px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</td></tr>`}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    _renderModal(ledger) {
+      if (!this.editingId) return '';
+      const TB = global.TappingBlock;
+      const isNew = this.editingId === 'NEW';
+      const it = isNew
+        ? new TB.TappingRequest({ date: this.editingDefaultDate, applicantType: '안전지원팀', workType: '스토핑', status: '신청중', permitStatus: '미완료', costType: '수탁' })
+        : ledger.get(this.editingId);
+      if (!it) return '';
+
+      const field = (label, inputHtml) => `
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted);">
+          <span>${label}</span>${inputHtml}
+        </label>`;
+      const sel = (name, list, cur) => `<select class="inp" name="${name}" style="width:100%;">${optsHtml(list, cur)}</select>`;
+      const txt = (name, val, ph = '') => `<input class="inp" name="${name}" value="${escHtml(val)}" placeholder="${escHtml(ph)}" style="width:100%;" />`;
+
+      return `
+        <div class="profile-modal-bg" data-tp-act="close-modal">
+          <div class="profile-modal" style="max-width:560px;max-height:88vh;display:flex;flex-direction:column;" onclick="event.stopPropagation()">
+            <div class="profile-hd">
+              <div>
+                <div style="font-size:15px;font-weight:800;color:var(--text);">${isNew ? '천공 · 차단작업 신규 신청' : '천공 · 차단작업 상세 편집'}</div>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${it.syncKey ? `공정표 연동 키: ${escHtml(it.syncKey)}` : '개별 등록 (안전지원팀 · 공사관리팀 · 외부업체)'}</div>
+              </div>
+              <button class="btn-glass" style="padding:5px 8px;" data-tp-act="close-modal">${this.ico('x')}</button>
+            </div>
+
+            <form id="tpEditForm" style="overflow-y:auto;padding:12px 18px;display:flex;flex-direction:column;gap:14px;" onsubmit="return false;">
+              <div style="font-size:12px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:5px;">${this.ico('clock')} 1. 일정 및 신청 정보</div>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+                ${field('작업 일자 *', `<input class="inp" type="date" name="date" value="${escHtml(it.date)}" style="width:100%;" />`)}
+                ${field('요청시간', sel('startHour', TB.HOURS, it.startHour))}
+                ${field('종료시간', sel('endHour', TB.HOURS, it.endHour))}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+                ${field('신청구분', sel('applicantType', TB.APPLICANT_TYPES, it.applicantType))}
+                ${field('신청자', txt('applicantName', it.applicantName, '담당자명'))}
+                ${field('작업구분', sel('workType', TB.WORK_TYPES, it.workType))}
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;">
+                ${field('지역', txt('region', it.region, '예: 북부권역'))}
+                ${field('공사명 (작업위치) *', txt('title', it.title, '공사명 및 연결 차수'))}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+                ${field('진행상태 (공정표 자동연동)', sel('status', TB.STATUSES, it.status))}
+                ${field('위허신 (위험작업허가)', sel('permitStatus', TB.PERMIT_STATUSES, it.permitStatus))}
+              </div>
+
+              <div style="font-size:12px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:5px;border-top:1px solid var(--glass-divider);padding-top:12px;">${this.ico('link')} 2. 배관 기술 제원</div>
+              <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;">
+                ${field('압력', sel('pressure', TB.PRESSURES, it.pressure))}
+                ${field('재질', sel('material', TB.MATERIALS, it.material))}
+                ${field('기존관경', sel('oldDiameter', TB.DIAMETERS, it.oldDiameter))}
+                ${field('신설관경', sel('newDiameter', TB.DIAMETERS, it.newDiameter))}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+                ${field('연결구분', sel('connType', TB.CONN_TYPES, it.connType))}
+                ${field('바이패스', sel('bypass', TB.BYPASS_OPTS, it.bypass))}
+                ${field('시공사', txt('contractor', it.contractor, '협력업체명'))}
+              </div>
+
+              <div style="font-size:12px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:5px;border-top:1px solid var(--glass-divider);padding-top:12px;">${this.ico('file')} 3. 비용 · 정산 및 비고 (사내 관리용)</div>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+                ${field('비용구분', sel('costType', TB.COST_TYPES, it.costType))}
+                ${field('작업비용', txt('workCost', it.workCost, '예: 1,850,000'))}
+                ${field('수납확인', sel('paymentStatus', TB.PAYMENT_STATUSES, it.paymentStatus))}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+                ${field('입금일', `<input class="inp" type="date" name="paidDate" value="${escHtml(it.paidDate)}" style="width:100%;" />`)}
+                ${field('세금계산서발급', sel('taxInvoice', TB.TAX_STATUSES, it.taxInvoice))}
+              </div>
+              ${field('비고', txt('note', it.note, '야간 작업 유의사항, 도로점용 등'))}
+            </form>
+
+            <div class="profile-ft" style="flex-wrap:wrap;">
+              <div style="display:flex;gap:6px;">
+                ${!isNew ? `<button class="btn-glass is-danger" data-tp-act="delete-item" data-id="${escHtml(it.id)}">${this.ico('trash')} 삭제</button>` : ''}
+                ${it.projectId ? `<button class="btn-glass" data-tp-act="open-linked-project" data-pid="${escHtml(it.projectId)}">${this.ico('board')} 연동 공사 열기</button>` : ''}
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn-glass" data-tp-act="close-modal">취소</button>
+                <button class="btn-glass is-active" data-tp-act="save-modal">${this.ico('check')} 저장</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    render() {
+      const ledger = this.getLedger();
+      if (!ledger) return;
+
+      const topBar = `
+        <div class="filter-bar">
+          <div class="seg" style="flex-shrink:0;">
+            <button class="${this.subView === 'summary' ? 'active' : ''}" data-tp-act="subview" data-val="summary">신청현황 요약</button>
+            <button class="${this.subView === 'month' ? 'active' : ''}" data-tp-act="subview" data-val="month">월별 일자 원장</button>
+          </div>
+          <div style="flex:1;"></div>
+          <button class="btn-glass" data-tp-act="sync-projects" title="공정표의 연결 1~5차 일정을 일자별로 자동 전개">${this.ico('rotateCcw')} 공정표 자동전개</button>
+          <button class="btn-glass is-active" data-tp-act="open-new">${this.ico('plus')} 신청 등록</button>
+          <button class="btn-glass" data-tp-act="export-csv" title="현재 월 25개 칼럼 엑셀 CSV 내려받기">${this.ico('download')} 천공 CSV</button>
+        </div>
+      `;
+
+      const body = this.subView === 'summary'
+        ? this._renderSummaryView(ledger)
+        : this._renderMonthView(ledger);
+
+      this.mount.innerHTML = `${topBar}${body}${this._renderModal(ledger)}`;
+    }
+  }
+
+  global.TappingUI = TappingUI;
+})(window);

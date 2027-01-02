@@ -819,7 +819,7 @@
         <div class="hd-left">
           <div class="hd-logo" id="hdLogo"></div>
           <div id="hdTitle" class="hd-title">공사통합관리</div>
-          <span class="ver-pill">v1.2.0</span>
+          <span class="ver-pill">v1.3.0</span>
         </div>
 
         <!-- PC (>= 960px) 역할별 1줄 상단 탭바 (동적 렌더링) -->
@@ -875,6 +875,11 @@
             </div>
 
             <div id="cardView" class="scroll-body hidden"></div>
+          </section>
+
+          <!-- TAB 1.5: 천공 및 차단작업 신청현황 (천공팀 기본화면 + 담당자 연동) -->
+          <section id="tab-tapping" class="view-pane hidden">
+            <div id="tappingMount" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;"></div>
           </section>
 
           <!-- TAB 2: 스마트 월간 캘린더 (노조 집행부 앱 v2.38.1 방식 + 공휴일) -->
@@ -944,8 +949,12 @@
                 <div>공식 완료자료 사내 반입 패키지 (.csv)<small>오라클 직접 연동 없이 완료 확정 공사와 서류만 단방향 추출</small></div>
                 <span data-ico="chevronRight"></span>
               </button>
+              <button class="set-row" onclick="exportTappingMonthCsv()">
+                <div>천공 · 차단작업 신청현황 엑셀 내려받기 (.csv)<small>현업 시트 25개 칼럼(일자·시간·배관제원·비용정산·_SYNC_KEY) 그대로 출력</small></div>
+                <span data-ico="chevronRight"></span>
+              </button>
               <button class="set-row" onclick="exportTapCsv()">
-                <div>태핑파트 공유 엑셀 내려받기<small>연결 1~5차 일정만 추린 CSV 파일</small></div>
+                <div>연결 1~5차 일정 요약 엑셀 내려받기 (.csv)<small>공정표 기준 연결 차수별 일정 요약 CSV</small></div>
                 <span data-ico="chevronRight"></span>
               </button>
               <button class="set-row" onclick="exportFullCsv()">
@@ -976,7 +985,7 @@
               </div>
 
               <footer class="util-footer">
-                <span>공사통합관리 v1.2.0</span><span>·</span>
+                <span>공사통합관리 v1.3.0</span><span>·</span>
                 <button onclick="openProfileModal()">소속 전환</button><span>·</span>
                 <button onclick="startBlankLedger()">빈 장부</button><span>·</span>
                 <button onclick="resetDemo()">샘플 초기화</button><span>·</span>
@@ -992,12 +1001,16 @@
       <!-- 모바일 하단 반투명 플로팅 알약 탭바 (역할별 동적 렌더링) -->
       <div id="mobileDockBackdrop" class="mobile-dock-backdrop"></div>
       <div id="mobileDockSheet" class="mobile-dock-sheet" aria-label="전체 메뉴">
+        <button class="sheet-tile" id="sheetLogsBtn">
+          <span data-ico="shieldCheck"></span>
+          <div>보안 · 기록<small>사외 통로 · 감사 로그</small></div>
+        </button>
         <button class="sheet-tile" id="sheetToolsBtn">
           <span data-ico="sliders"></span>
           <div>도구 · 설정<small>내보내기 · 초기화</small></div>
         </button>
         <button class="sheet-tile" id="sheetProfileBtn">
-          <span data-ico="shieldCheck"></span>
+          <span data-ico="layers"></span>
           <div>소속 전환<small id="sheetProfileSub">현재: 담당자</small></div>
         </button>
         <button class="sheet-tile" id="sheetOrientBtn">
@@ -1063,14 +1076,17 @@
   <script src="./js/auth-session.js"></script>
   <script src="./js/gate-block.js"></script>
   <script src="./js/project-block.js"></script>
+  <script src="./js/tapping-block.js"></script>
+  <script src="./js/tapping-ui.js"></script>
   <script src="./js/calendar-block.js"></script>
   <script src="./js/calendar-ui.js"></script>
   <script>
-    const APP_VERSION = '1.2.0';
+    const APP_VERSION = '1.3.0';
     const GK = window.GlassKit;
     const ASB = window.AuthSessionBlock;
     const SGB = window.SecurityGateBlock;
     const PB = window.ProjectBlock;
+    const TB = window.TappingBlock;
     const CB = window.CalendarBlock;
     const ico = (name, clsName) => GK.ico(name, clsName);
     const $ = (id) => document.getElementById(id);
@@ -1087,6 +1103,7 @@
 
     const session = new ASB.AuthSession();
     const repo = new PB.LocalProjectRepository();
+    const tapRepo = new TB.LocalTappingRepository();
     const calService = new CB.CalendarService();
     const loaded = repo.load() || PB.createSampleData();
 
@@ -1094,6 +1111,7 @@
     let files = loaded.files;
     let memos = loaded.memos;
     let logs = loaded.logs;
+    let tappingLedger = tapRepo.load() || TB.createSampleTappingData(board.all());
 
     let role = session.roleId;
     let activeNav = session.profile.defaultTab;
@@ -1120,6 +1138,7 @@
     const TAB_ICONS = {
       overview: 'layers',
       board: 'board',
+      tapping: 'link',
       schedule: 'calendar',
       docs: 'folder',
       logs: 'shieldCheck',
@@ -1306,7 +1325,7 @@
       const pad = (n) => String(n).padStart(2, '0');
       return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
-    function persist() { repo.save(board, files, memos, logs); }
+    function persist() { repo.save(board, files, memos, logs); tapRepo.save(tappingLedger); }
     function toast(msg) {
       const el = $('toast'); el.textContent = msg; el.classList.remove('hidden');
       clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 2000);
@@ -1477,13 +1496,17 @@
       if ($('sheetProfileSub')) $('sheetProfileSub').textContent = `현재: ${prof.label}`;
       syncLoginStartCheckboxes();
 
-      // 전체 2x2 시트 도구 타일 권한 반영
+      // 전체 시트 타일 권한 반영 (extraTabs에 포함된 경우만 표시)
+      const showSheetLogs = prof.extraTabs.includes('logs');
+      $('sheetLogsBtn').classList.toggle('hidden', !showSheetLogs);
+      $('sheetLogsBtn').classList.toggle('is-active', activeNav === 'logs');
+
       const canTools = session.isTabAllowed('tools');
       $('sheetToolsBtn').classList.toggle('hidden', !canTools);
       $('sheetToolsBtn').classList.toggle('is-active', activeNav === 'tools');
 
       // 탭 영역 전환
-      ['overview', 'board', 'schedule', 'docs', 'logs', 'tools'].forEach((n) => {
+      ['overview', 'board', 'tapping', 'schedule', 'docs', 'logs', 'tools'].forEach((n) => {
         const el = $('tab-' + n);
         if (el) el.classList.toggle('hidden', n !== activeNav);
       });
@@ -1820,6 +1843,21 @@
       $('cardView').innerHTML = html;
     }
 
+    const tappingUI = new window.TappingUI($('tappingMount'), {
+      getLedger: () => tappingLedger,
+      getBoard: () => board,
+      getProjects: () => board.all(),
+      getRole: () => role,
+      getHoliday: (ymd) => CB.getHoliday(ymd),
+      isPortrait: () => isEffectivePortrait(),
+      onMutate: () => { persist(); renderBoard(); },
+      onOpenProject: (pid) => { openDrawer(pid, 'edit'); },
+      onExportCsv: (y, m) => window.exportTappingMonthCsv(y, m),
+      toast,
+    });
+
+    function renderTapping() { tappingUI.render(); }
+
     const gcalUI = new window.GoogleCalendarUI($('gcalMount'), {
       service: calService,
       getProjects: () => scopedBoard().all(),
@@ -1899,6 +1937,7 @@
       renderChrome();
       if (activeNav === 'overview') renderOverview();
       else if (activeNav === 'board') renderBoard();
+      else if (activeNav === 'tapping') renderTapping();
       else if (activeNav === 'schedule') renderSchedule();
       else if (activeNav === 'docs') renderDocs();
       else if (activeNav === 'logs') renderLogs();
@@ -2184,6 +2223,13 @@
       renderAll();
       toast(`공식 완료자료 ${pkg.projectCount}건(.csv) 추출 완료`);
     };
+    window.exportTappingMonthCsv = (y, m) => {
+      const yr = y || tappingUI.year;
+      const mo = m || tappingUI.month;
+      const csv = tappingLedger.toExcelCsv(yr, mo, (ymd) => CB.getHoliday(ymd));
+      dl(`천공_차단작업_신청현황_${yr}년_${String(mo).padStart(2, '0')}월.csv`, csv, 'text/csv;charset=utf-8');
+      toast(`${yr}년 ${mo}월 천공·차단 CSV 내려받기 완료`);
+    };
     window.exportTapCsv = () => { dl('태핑파트_연결일정.csv', PB.ProjectExporter.toTappingCsv(scopedBoard().all(), $('qRegion').value), 'text/csv;charset=utf-8'); toast('태핑 CSV 내려받기 완료'); };
     window.exportFullCsv = () => { dl('공급시설_전체공정표.csv', PB.ProjectExporter.toFullCsv(scopedBoard().all()), 'text/csv;charset=utf-8'); toast('전체 CSV 내려받기 완료'); };
     window.exportIcs = () => { dl('이설공사_일정_아웃룩용.ics', PB.ProjectExporter.toOutlookIcs(scopedBoard().all(), $('qRegion').value), 'text/calendar;charset=utf-8'); toast('아웃룩(.ics) 내려받기 완료'); };
@@ -2191,6 +2237,7 @@
     window.startBlankLedger = () => {
       if (!confirm('샘플 데이터를 비우고 내 기기 전용 빈 장부로 시작할까요?')) return;
       board = new PB.ProjectBoard([]);
+      tappingLedger = new TB.TappingLedger([]);
       files = [];
       memos = [];
       logs = [];
@@ -2205,9 +2252,11 @@
     window.resetDemo = () => {
       if (!confirm('가상 샘플 데이터로 초기화할까요?')) return;
       repo.reset();
+      tapRepo.reset();
       calService.resetCustom();
       const fresh = PB.createSampleData();
       board = fresh.board; files = fresh.files; memos = fresh.memos; logs = fresh.logs;
+      tappingLedger = TB.createSampleTappingData(board.all());
       board.all().forEach(bindEvents);
       expandedBoardStage = null;
       expandedCardPid = null;
@@ -2238,6 +2287,7 @@
     $('chkLoginOnStartTools').onchange = handleLoginOnStartToggle;
 
     $('mobileDockBackdrop').onclick = closeMoreSheet;
+    $('sheetLogsBtn').onclick = () => switchNav('logs');
     $('sheetToolsBtn').onclick = () => switchNav('tools');
     $('sheetOrientBtn').onclick = () => {
       closeMoreSheet();

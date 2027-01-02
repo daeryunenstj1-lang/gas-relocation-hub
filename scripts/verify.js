@@ -34,6 +34,8 @@ const jsFiles = [
   'docs/js/auth-session.js',
   'docs/js/gate-block.js',
   'docs/js/project-block.js',
+  'docs/js/tapping-block.js',
+  'docs/js/tapping-ui.js',
   'docs/js/calendar-block.js',
   'docs/js/calendar-ui.js',
   'docs/sw.js',
@@ -102,9 +104,9 @@ if (!changelog.includes(`## v${appVer}`)) {
 }
 ok(`버전 동기화 확인 통과 (v${appVer})`);
 
-// 5. UI 컬러 이모티콘 금지 검사 (docs/index.html, docs/js/calendar-ui.js, docs/js/auth-session.js, docs/js/gate-block.js)
+// 5. UI 컬러 이모티콘 금지 검사
 const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
-['docs/index.html', 'docs/js/calendar-ui.js', 'docs/js/auth-session.js', 'docs/js/gate-block.js'].forEach((rel) => {
+['docs/index.html', 'docs/js/calendar-ui.js', 'docs/js/auth-session.js', 'docs/js/gate-block.js', 'docs/js/tapping-block.js', 'docs/js/tapping-ui.js'].forEach((rel) => {
   const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   // 주석 제외 본문 검사
   const stripped = txt.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
@@ -114,8 +116,8 @@ const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 ok('UI 컬러 이모티콘 0개 검사 통과 (Apple SF SVG 표준 준수)');
 
 // 6. 공개 저장소 민감정보 검사
-const forbiddenRe = /대륜|박인선|장남국|윤기용|김성종|윤주영|김상연|월계|신월곡|장위|미아|안민준|다울|60대|친한 동기/;
-const scanTargets = ['docs/index.html', 'docs/manifest.json', 'docs/sw.js', 'docs/js/glass-dock-kit.js', 'docs/js/auth-session.js', 'docs/js/gate-block.js', 'docs/js/project-block.js', 'docs/js/calendar-block.js', 'docs/js/calendar-ui.js', 'CHANGELOG.md', 'README.md'];
+const forbiddenRe = /대륜|박인선|장남국|윤기용|김성종|윤주영|김상연|월계|신월곡|장위|미아|안민준|다울|녹양역|60대|친한 동기/;
+const scanTargets = ['docs/index.html', 'docs/manifest.json', 'docs/sw.js', 'docs/js/glass-dock-kit.js', 'docs/js/auth-session.js', 'docs/js/gate-block.js', 'docs/js/project-block.js', 'docs/js/tapping-block.js', 'docs/js/tapping-ui.js', 'docs/js/calendar-block.js', 'docs/js/calendar-ui.js', 'CHANGELOG.md', 'README.md'];
 scanTargets.forEach((rel) => {
   const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const m = txt.match(forbiddenRe);
