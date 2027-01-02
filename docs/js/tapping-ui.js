@@ -49,6 +49,7 @@
 
       const now = new Date();
       this.subView = 'month'; // 'summary' | 'month'
+      this.viewMode = 'grid'; // 'grid' (엑셀 시트 기본) | 'card' (목록)
       this.year = now.getFullYear();
       this.month = now.getMonth() + 1;
       this.filterApplicant = 'ALL';
@@ -98,6 +99,9 @@
 
         if (act === 'subview') {
           this.subView = btn.dataset.val;
+          this.render();
+        } else if (act === 'viewmode') {
+          this.viewMode = btn.dataset.val === 'card' ? 'card' : 'grid';
           this.render();
         } else if (act === 'prev-month') {
           this.month--;
@@ -369,30 +373,34 @@
       const monthCount = ledger.all().filter((x) => x.yearMonth === `${this.year}-${pad2(this.month)}`).length;
 
       const subBar = `
-        <div class="filter-bar" style="border-top:none;padding-top:6px;padding-bottom:6px;">
+        <div class="filter-bar" style="border-top:none;padding-top:5px;padding-bottom:5px;">
           <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
             <button class="btn-glass" style="padding:4px 7px;" data-tp-act="prev-month" title="이전 달">${this.ico('chevronLeft')}</button>
-            <b style="font-size:13px;min-width:86px;text-align:center;">${this.year}년 ${this.month}월</b>
+            <b style="font-size:12.5px;min-width:78px;text-align:center;">${this.year}년 ${this.month}월</b>
             <button class="btn-glass" style="padding:4px 7px;" data-tp-act="next-month" title="다음 달">${this.ico('chevronRight')}</button>
-            <button class="btn-glass" style="padding:4px 8px;font-size:11px;" data-tp-act="today-month">오늘</button>
+            <button class="btn-glass" style="padding:4px 7px;font-size:11px;" data-tp-act="today-month">오늘</button>
           </div>
-          <select class="inp" style="padding:4px 8px;font-size:11.5px;" data-tp-chg="filter-applicant">
+          <div class="seg" style="flex-shrink:0;" title="보기 전환">
+            <button class="${this.viewMode === 'grid' ? 'active' : ''}" data-tp-act="viewmode" data-val="grid">표</button>
+            <button class="${this.viewMode === 'card' ? 'active' : ''}" data-tp-act="viewmode" data-val="card">목록</button>
+          </div>
+          <select class="inp" style="padding:4px 7px;font-size:11.5px;" data-tp-chg="filter-applicant">
             <option value="ALL" ${this.filterApplicant === 'ALL' ? 'selected' : ''}>전체 주체</option>
             ${TB.APPLICANT_TYPES.map((t) => `<option value="${t}" ${this.filterApplicant === t ? 'selected' : ''}>${t}</option>`).join('')}
           </select>
-          <select class="inp" style="padding:4px 8px;font-size:11.5px;" data-tp-chg="filter-status">
+          <select class="inp" style="padding:4px 7px;font-size:11.5px;" data-tp-chg="filter-status">
             <option value="ALL" ${this.filterStatus === 'ALL' ? 'selected' : ''}>전체 상태</option>
             ${TB.STATUSES.map((s) => `<option value="${s}" ${this.filterStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
           </select>
           <button class="chip ${this.onlyActiveDays ? 'on' : ''}" data-tp-act="toggle-active-days">작업일만 (${monthCount})</button>
-          ${portrait ? '' : `
+          ${this.viewMode === 'grid' ? `
             <button class="chip ${this.showSpecCols ? 'on' : ''}" data-tp-act="toggle-spec">배관제원</button>
             <button class="chip ${this.showCostCols ? 'on' : ''}" data-tp-act="toggle-cost">비용·정산</button>
-          `}
+          ` : ''}
         </div>
       `;
 
-      if (portrait) {
+      if (this.viewMode === 'card') {
         const cards = rows.map((r) => {
           const it = r.item;
           const isRed = r.dowIdx === 0 || Boolean(r.holiday);
@@ -443,34 +451,34 @@
         return `${subBar}<div class="scroll-body">${cards || `<div style="text-align:center;padding:40px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</div>`}</div>`;
       }
 
-      // PC / 가로 엑셀형 원장 (현업 25개 칼럼)
+      // 고밀도 스프레드시트 원장 (세로·가로·PC 공통, 좌측 일자 틀고정 + 좌우 스와이프)
       const head = `
         <tr>
-          <th class="sticky-1" style="min-width:86px;max-width:94px;">일자</th>
-          <th style="width:34px;">요일</th>
-          <th style="width:58px;">요청</th>
-          <th style="width:58px;">종료</th>
-          <th style="width:76px;">신청구분</th>
-          <th style="width:62px;">작업</th>
-          <th style="width:68px;">지역</th>
-          <th style="min-width:210px;text-align:left;padding-left:8px;">공사명(작업위치)</th>
-          <th style="width:78px;">진행상태</th>
-          <th style="width:72px;">위허신</th>
+          <th class="sticky-1">일자</th>
+          ${portrait ? '' : '<th style="width:32px;">요일</th>'}
+          <th style="width:54px;">요청</th>
+          <th style="width:54px;">종료</th>
+          <th style="min-width:${portrait ? '168px' : '215px'};text-align:left;padding-left:8px;">공사명(작업위치)</th>
+          <th style="width:70px;">진행상태</th>
+          <th style="width:64px;">위허신</th>
+          <th style="width:72px;">신청구분</th>
+          <th style="width:58px;">작업</th>
+          <th style="width:64px;">지역</th>
           ${this.showSpecCols ? `
-            <th style="width:54px;">압력</th>
-            <th style="width:54px;">재질</th>
-            <th style="width:60px;">기존관경</th>
-            <th style="width:60px;">신설관경</th>
-            <th style="width:68px;">연결구분</th>
-            <th style="width:58px;">바이패스</th>
-            <th style="width:84px;">시공사</th>
+            <th style="width:50px;">압력</th>
+            <th style="width:50px;">재질</th>
+            <th style="width:56px;">기존관경</th>
+            <th style="width:56px;">신설관경</th>
+            <th style="width:64px;">연결구분</th>
+            <th style="width:54px;">바이패스</th>
+            <th style="width:82px;">시공사</th>
           ` : ''}
           ${this.showCostCols ? `
-            <th style="width:84px;">작업비용</th>
-            <th style="width:72px;">수납확인</th>
-            <th style="width:78px;">입금일</th>
-            <th style="width:58px;">비용구분</th>
-            <th style="width:72px;">세금계산서</th>
+            <th style="width:80px;">작업비용</th>
+            <th style="width:68px;">수납확인</th>
+            <th style="width:76px;">입금일</th>
+            <th style="width:54px;">비용구분</th>
+            <th style="width:68px;">세금계산서</th>
           ` : ''}
           <th style="min-width:110px;">비고</th>
         </tr>
@@ -481,34 +489,34 @@
         const isRed = r.dowIdx === 0 || Boolean(r.holiday);
         const isSat = r.dowIdx === 6 && !r.holiday;
         const dayColor = isRed ? '#f87171' : isSat ? '#60a5fa' : 'var(--text)';
-        const colCount = 11 + (this.showSpecCols ? 7 : 0) + (this.showCostCols ? 5 : 0);
+        const dayText = portrait
+          ? (r.isFirstOfDay ? `${TB.formatMd(r.date)}(${r.dow})` : '')
+          : r.dayLabel;
+        const colCount = (portrait ? 10 : 11) + (this.showSpecCols ? 7 : 0) + (this.showCostCols ? 5 : 0);
 
         if (!it) {
           return `
-            <tr style="${r.holiday ? 'background:rgba(248,113,113,0.06);' : ''}">
-              <td class="sticky-1" style="color:${dayColor};font-weight:700;">${escHtml(r.dayLabel)}</td>
-              <td style="color:${dayColor};">${r.dow}</td>
-              <td colspan="${colCount - 3}" style="text-align:left;padding-left:10px;color:${r.holiday ? '#fca5a5' : 'var(--muted)'};font-size:11.5px;">
+            <tr style="${r.holiday ? 'background:rgba(248,113,113,0.07);' : ''}">
+              <td class="sticky-1" style="color:${dayColor};font-weight:700;">${escHtml(dayText)}</td>
+              ${portrait ? '' : `<td style="color:${dayColor};">${r.dow}</td>`}
+              <td colspan="${colCount - (portrait ? 2 : 3)}" style="text-align:left;padding-left:8px;color:${r.holiday ? '#fca5a5' : 'var(--muted)'};font-size:11px;cursor:pointer;" data-tp-act="open-new" data-date="${escHtml(r.date)}" title="클릭하여 이 날짜에 신청 등록">
                 ${r.holiday ? `[휴일] ${escHtml(r.holiday)}` : ''}
               </td>
               <td>
-                <button class="btn-glass" style="padding:2px 7px;font-size:10.5px;color:var(--muted);" data-tp-act="open-new" data-date="${escHtml(r.date)}">${this.ico('plus')} 신청</button>
+                <button class="btn-glass" style="padding:1px 6px;font-size:10px;color:var(--muted);" data-tp-act="open-new" data-date="${escHtml(r.date)}">${this.ico('plus')} 신청</button>
               </td>
             </tr>`;
         }
 
         return `
           <tr>
-            <td class="sticky-1" style="color:${dayColor};font-weight:700;">${escHtml(r.dayLabel)}</td>
-            <td style="color:${dayColor};">${r.dow}</td>
+            <td class="sticky-1" style="color:${dayColor};font-weight:700;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}">${escHtml(dayText)}</td>
+            ${portrait ? '' : `<td style="color:${dayColor};">${r.dow}</td>`}
             <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="startHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.startHour)}</select></td>
             <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="endHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.endHour)}</select></td>
-            <td>${escHtml(it.applicantType)}</td>
-            <td>${escHtml(it.workType)}</td>
-            <td>${escHtml(it.region)}</td>
-            <td style="text-align:left;padding-left:8px;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="클릭하여 25개 항목 편집">
+            <td style="text-align:left;padding-left:7px;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="클릭하여 25개 항목 편집">
               <span style="font-weight:700;color:var(--text);">${escHtml(it.title)}</span>
-              ${it.isNightWork ? `<span class="tag" style="margin-left:5px;color:#fbbf24;">야간</span>` : ''}
+              ${it.isNightWork ? `<span class="tag" style="margin-left:4px;padding:1px 5px;font-size:10px;color:#fbbf24;">야간</span>` : ''}
             </td>
             <td class="edit ${statusCls(it.status)}" style="padding:0;">
               <select class="cell-sel" data-tp-chg="inline-status" data-id="${escHtml(it.id)}">${optsHtml(TB.STATUSES, it.status)}</select>
@@ -516,6 +524,9 @@
             <td class="edit ${statusCls(it.permitStatus)}" style="padding:0;">
               <select class="cell-sel" data-tp-chg="inline-permit" data-id="${escHtml(it.id)}">${optsHtml(TB.PERMIT_STATUSES, it.permitStatus)}</select>
             </td>
+            <td>${escHtml(it.applicantType)}</td>
+            <td>${escHtml(it.workType)}</td>
+            <td>${escHtml(it.region)}</td>
             ${this.showSpecCols ? `
               <td>${escHtml(it.pressure)}</td>
               <td>${escHtml(it.material)}</td>
@@ -539,7 +550,7 @@
       return `
         ${subBar}
         <div class="grid-wrap">
-          <table class="sheet">
+          <table class="sheet tp-sheet">
             <thead>${head}</thead>
             <tbody>${body || `<tr><td colspan="20" style="padding:36px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</td></tr>`}</tbody>
           </table>

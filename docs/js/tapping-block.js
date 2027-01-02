@@ -15,7 +15,7 @@
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY = 'gas_relocation_tapping_v1';
+  const STORAGE_KEY = 'gas_relocation_tapping_v2';
 
   const HOURS = [
     '0시', '1시', '2시', '3시', '4시', '5시', '6시', '7시', '8시',
@@ -461,90 +461,55 @@
    */
   function createSampleTappingData(projects = []) {
     const ledger = new TappingLedger([]);
-    // 1) 공정표(ProjectBoard)의 연결 일정을 먼저 자동 전개
+    // 1) 공정표(ProjectBoard)의 연결 1~5차 일정을 먼저 자동 전개
     if (projects.length) {
       ledger.syncFromProjects(projects, '안전지원팀');
     }
-    // 2) 천공팀 실전 테스트를 위한 배관 제원·시간·상태 보강
-    const items = ledger.all();
-    if (items[0]) {
-      items[0].startHour = '10시';
-      items[0].endHour = '16시';
-      items[0].applicantName = '담당자A';
-      items[0].pressure = '중압';
-      items[0].material = 'PLP';
-      items[0].oldDiameter = '200A';
-      items[0].newDiameter = '200A';
-      items[0].connType = '이설연결';
-      items[0].bypass = '유';
-      items[0].contractor = '가상시공(주)';
-      items[0].status = '일정확정';
-      items[0].permitStatus = '완료';
-    }
-    if (items[1]) {
-      items[1].startHour = '22시';
-      items[1].endHour = '4시';
-      items[1].applicantName = '담당자B';
-      items[1].pressure = '저압';
-      items[1].material = 'PE';
-      items[1].oldDiameter = '150A';
-      items[1].newDiameter = '150A';
-      items[1].connType = 'T-연결';
-      items[1].bypass = '무';
-      items[1].contractor = '샘플엔지니어링';
-      items[1].status = '신청중';
-      items[1].permitStatus = '신청중';
-      items[1].note = '야간 도로점용 시간 준수';
-    }
 
-    // 3) 외부업체 신청 샘플 및 공사관리팀 샘플 추가 (월별·주체별 집계 테스트용)
-    ledger.add({
-      id: 'TP_EXT_1',
-      date: '2027-01-12',
-      startHour: '9시',
-      endHour: '14시',
-      applicantType: '외부업체',
-      applicantName: '외부담당자',
-      workType: '천공',
-      region: '북부권역',
-      title: '샘플 D지구 상업시설 인입관 천공작업',
-      status: '신청중',
-      permitStatus: '미완료',
-      pressure: '저압',
-      material: 'PLP',
-      oldDiameter: '100A',
-      newDiameter: '80A',
-      connType: 'T-연결',
-      bypass: '무',
-      contractor: '샘플건설(주)',
-      workCost: '1,850,000',
-      paymentStatus: '미수납',
-      costType: '외부',
-      taxInvoice: '미발급',
-      note: '외부업체 사전 수납 확인 후 일정확정',
+    // 2) 전개된 안전지원팀 행에 실전 배관 제원·시간·위허신·시공사 자동 보강
+    const specPresets = [
+      { startHour: '10시', endHour: '16시', applicantName: '담당자A', pressure: '중압', material: 'PLP', oldDiameter: '200A', newDiameter: '200A', connType: '이설연결', bypass: '유', contractor: '가상시공(주)' },
+      { startHour: '22시', endHour: '4시', applicantName: '담당자B', pressure: '중압', material: 'PLP', oldDiameter: '300A', newDiameter: '300A', connType: '이설연결', bypass: '유', contractor: '샘플엔지니어링', note: '야간 도로점용 및 교통통제 준수' },
+      { startHour: '10시', endHour: '15시', applicantName: '담당자C', pressure: '저압', material: 'PE', oldDiameter: '150A', newDiameter: '150A', connType: 'T-연결', bypass: '무', contractor: '가상건설(주)' },
+      { startHour: '9시', endHour: '14시', applicantName: '담당자D', pressure: '저압', material: 'PLP', oldDiameter: '100A', newDiameter: '100A', connType: '직관연결', bypass: '무', contractor: '샘플배관(주)' },
+      { startHour: '22시', endHour: '4시', applicantName: '담당자A', pressure: '중압', material: 'STEEL', oldDiameter: '400A', newDiameter: '400A', connType: '정압기', bypass: '유', contractor: '가상시공(주)', note: '중압 본관 바이패스 압력계 상시 감시' },
+    ];
+    ledger.all().forEach((it, idx) => {
+      const p = specPresets[idx % specPresets.length];
+      it.startHour = p.startHour;
+      it.endHour = p.endHour;
+      it.applicantName = p.applicantName;
+      it.pressure = p.pressure;
+      it.material = p.material;
+      it.oldDiameter = p.oldDiameter;
+      it.newDiameter = p.newDiameter;
+      it.connType = p.connType;
+      it.bypass = p.bypass;
+      it.contractor = p.contractor;
+      if (p.note && !it.note) it.note = p.note;
+      it.permitStatus = it.status === '작업완료' ? '완료' : (it.status === '일정확정' ? '완료' : (idx % 2 === 0 ? '신청중' : '미완료'));
     });
-    ledger.add({
-      id: 'TP_CON_1',
-      date: '2027-01-08',
-      startHour: '10시',
-      endHour: '15시',
-      applicantType: '공사관리팀',
-      applicantName: '담당자C',
-      workType: '스토핑',
-      region: '동부권역',
-      title: '샘플 E구역 공급관 밸브 교체 차단작업',
-      status: '작업완료',
-      permitStatus: '완료',
-      pressure: '중압',
-      material: 'PLP',
-      oldDiameter: '300A',
-      newDiameter: '300A',
-      connType: '직관연결',
-      bypass: '유',
-      contractor: '가상시공(주)',
-      costType: '자체',
-      note: '작업 완료 및 기밀시험 양호',
-    });
+
+    // 3) 2027년 1월 전체가 비주얼적으로 꽉 차 보이도록 공사관리팀·외부업체·복수작업 샘플 보강
+    const extraJan = [
+      { id: 'TP_JAN_01', date: '2027-01-04', startHour: '9시', endHour: '13시', applicantType: '공사관리팀', applicantName: '담당자E', workType: '천공', region: '북부권역', title: '샘플 H지구 신축빌딩 인입 분기천공', status: '작업완료', permitStatus: '완료', pressure: '저압', material: 'PE', oldDiameter: '100A', newDiameter: '50A', connType: 'T-연결', bypass: '무', contractor: '가상배관(주)', costType: '자체', note: '연초 1차 작업 완료' },
+      { id: 'TP_JAN_02', date: '2027-01-05', startHour: '13시', endHour: '17시', applicantType: '외부업체', applicantName: '외부담당A', workType: '차단', region: '서부권역', title: '샘플 J상가 철거구간 인입관 차단', status: '작업완료', permitStatus: '완료', pressure: '저압', material: 'PLP', oldDiameter: '80A', newDiameter: '', connType: '폐지', bypass: '무', contractor: '샘플건설(주)', workCost: '1,200,000', paymentStatus: '수납완료', paidDate: '2027-01-03', costType: '외부', taxInvoice: '발급완료', note: '수납·계산서 완료' },
+      { id: 'TP_JAN_03', date: '2027-01-07', startHour: '22시', endHour: '4시', applicantType: '공사관리팀', applicantName: '담당자C', workType: '스토핑', region: '동부권역', title: '샘플 K교차로 중압 공급관 밸브교체 차단', status: '작업완료', permitStatus: '완료', pressure: '중압', material: 'PLP', oldDiameter: '250A', newDiameter: '250A', connType: '직관연결', bypass: '유', contractor: '가상시공(주)', costType: '자체', note: '기밀시험 정상' },
+      { id: 'TP_JAN_04', date: '2027-01-08', startHour: '10시', endHour: '15시', applicantType: '외부업체', applicantName: '외부담당B', workType: '천공', region: '북부권역', title: '샘플 L물류센터 신규 공급관 핫태핑', status: '작업완료', permitStatus: '완료', pressure: '중압', material: 'PLP', oldDiameter: '200A', newDiameter: '100A', connType: 'T-연결', bypass: '무', contractor: '샘플엔지니어링', workCost: '2,450,000', paymentStatus: '수납완료', paidDate: '2027-01-06', costType: '외부', taxInvoice: '발급완료', note: '' },
+      { id: 'TP_JAN_05', date: '2027-01-11', startHour: '10시', endHour: '16시', applicantType: '공사관리팀', applicantName: '담당자E', workType: '스토핑', region: '남부권역', title: '샘플 M아파트 노후 배관 교체 차단(1/2일차)', status: '일정확정', permitStatus: '완료', pressure: '저압', material: 'PE', oldDiameter: '150A', newDiameter: '150A', connType: '이설연결', bypass: '유', contractor: '가상시공(주)', costType: '자체', note: '단지 내 공급중단 없음' },
+      { id: 'TP_JAN_06', date: '2027-01-12', startHour: '9시', endHour: '14시', applicantType: '외부업체', applicantName: '외부담당C', workType: '천공', region: '북부권역', title: '샘플 D지구 상업시설 인입관 천공작업', status: '일정확정', permitStatus: '완료', pressure: '저압', material: 'PLP', oldDiameter: '100A', newDiameter: '80A', connType: 'T-연결', bypass: '무', contractor: '샘플건설(주)', workCost: '1,850,000', paymentStatus: '수납완료', paidDate: '2027-01-10', costType: '외부', taxInvoice: '발급완료', note: '수납 확인 완료' },
+      { id: 'TP_JAN_07', date: '2027-01-13', startHour: '10시', endHour: '16시', applicantType: '공사관리팀', applicantName: '담당자C', workType: '퍼지', region: '동부권역', title: '샘플 N산업단지 신설 본관 질소퍼지·연결', status: '일정확정', permitStatus: '신청중', pressure: '중압', material: 'PLP', oldDiameter: '200A', newDiameter: '200A', connType: '직관연결', bypass: '무', contractor: '샘플배관(주)', costType: '수탁', note: '가스농도 측정기 2대 지참' },
+      { id: 'TP_JAN_08', date: '2027-01-15', startHour: '9시', endHour: '13시', applicantType: '외부업체', applicantName: '외부담당D', workType: '천공', region: '경기북부', title: '샘플 P병원 비상발전기 연료관 분기천공', status: '신청중', permitStatus: '미완료', pressure: '저압', material: 'PLP', oldDiameter: '150A', newDiameter: '80A', connType: 'T-연결', bypass: '무', contractor: '가상건설(주)', workCost: '1,650,000', paymentStatus: '미수납', costType: '외부', taxInvoice: '미발급', note: '사전 수납 확인 필요' },
+      { id: 'TP_JAN_09', date: '2027-01-16', startHour: '10시', endHour: '15시', applicantType: '안전지원팀', applicantName: '담당자A', workType: '차단', region: '서울북부', title: '샘플 Q재개발 3블록 철거예정관 사전차단', status: '일정확정', permitStatus: '완료', pressure: '저압', material: 'PLP', oldDiameter: '100A', newDiameter: '', connType: '폐지', bypass: '무', contractor: '가상시공(주)', costType: '수탁', note: '토요 주간 작업' },
+      { id: 'TP_JAN_10', date: '2027-01-19', startHour: '10시', endHour: '16시', applicantType: '공사관리팀', applicantName: '담당자E', workType: '핫태핑', region: '서부권역', title: '샘플 R복합단지 중압 정압기 인입 핫태핑', status: '일정확정', permitStatus: '완료', pressure: '중압', material: 'STEEL', oldDiameter: '300A', newDiameter: '150A', connType: '정압기', bypass: '유', contractor: '샘플엔지니어링', costType: '수탁', note: '압력조정기 사전 점검' },
+      { id: 'TP_JAN_11', date: '2027-01-20', startHour: '22시', endHour: '4시', applicantType: '외부업체', applicantName: '외부담당A', workType: '스토핑', region: '경기남부', title: '샘플 S역 지하연결통로 간섭관 임시차단', status: '신청중', permitStatus: '신청중', pressure: '중압', material: 'PLP', oldDiameter: '200A', newDiameter: '200A', connType: '바이패스', bypass: '유', contractor: '샘플건설(주)', workCost: '3,400,000', paymentStatus: '미수납', costType: '외부', taxInvoice: '미발급', note: '야간 22시 이후 차선 통제' },
+      { id: 'TP_JAN_12', date: '2027-01-22', startHour: '10시', endHour: '15시', applicantType: '공사관리팀', applicantName: '담당자C', workType: '천공', region: '동부권역', title: '샘플 T초등학교 급식동 인입관 분기연결', status: '신청중', permitStatus: '신청중', pressure: '저압', material: 'PE', oldDiameter: '100A', newDiameter: '50A', connType: 'T-연결', bypass: '무', contractor: '가상배관(주)', costType: '자체', note: '방학기간 내 완료' },
+      { id: 'TP_JAN_13', date: '2027-01-23', startHour: '9시', endHour: '14시', applicantType: '안전지원팀', applicantName: '담당자B', workType: '스토핑', region: '서울동부', title: '샘플 U대로 지하철 출입구 간섭관 이설(1차)', status: '신청중', permitStatus: '미완료', pressure: '중압', material: 'PLP', oldDiameter: '250A', newDiameter: '250A', connType: '이설연결', bypass: '유', contractor: '가상시공(주)', costType: '수탁', note: '주말 주간작업 협의중' },
+      { id: 'TP_JAN_14', date: '2027-01-25', startHour: '10시', endHour: '16시', applicantType: '외부업체', applicantName: '외부담당B', workType: '차단', region: '경기동부', title: '샘플 V공장 증축부 기존 공급관 철거차단', status: '신청중', permitStatus: '미완료', pressure: '저압', material: 'PLP', oldDiameter: '150A', newDiameter: '', connType: '폐지', bypass: '무', contractor: '샘플배관(주)', workCost: '1,950,000', paymentStatus: '미수납', costType: '외부', taxInvoice: '미발급', note: '입금 확인 후 확정' },
+      { id: 'TP_JAN_15', date: '2027-01-27', startHour: '22시', endHour: '4시', applicantType: '공사관리팀', applicantName: '담당자E', workType: '스토핑', region: '서울서부', title: '샘플 W고가철거 구간 중압본관 2차 연결', status: '신청중', permitStatus: '신청중', pressure: '중압', material: 'STEEL', oldDiameter: '400A', newDiameter: '400A', connType: '이설연결', bypass: '유', contractor: '샘플엔지니어링', costType: '수탁', note: '대관경 장비 2조 투입' },
+      { id: 'TP_JAN_16', date: '2027-01-28', startHour: '10시', endHour: '15시', applicantType: '외부업체', applicantName: '외부담당C', workType: '천공', region: '경기북부', title: '샘플 X지식산업센터 인입 분기천공', status: '보류', permitStatus: '미완료', pressure: '저압', material: 'PE', oldDiameter: '150A', newDiameter: '100A', connType: 'T-연결', bypass: '무', contractor: '가상건설(주)', workCost: '2,100,000', paymentStatus: '미수납', costType: '외부', taxInvoice: '미발급', note: '도로굴착 허가 지연으로 일정 보류' },
+    ];
+    extraJan.forEach((item) => ledger.add(item));
 
     return ledger;
   }
