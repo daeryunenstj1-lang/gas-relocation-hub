@@ -751,36 +751,84 @@
     html.mode-landscape-compact .sticky-shell { padding: 5px 12px; }
     html.mode-landscape-compact .filter-bar { padding: 5px 12px; }
     html.mode-landscape-compact .mini-btns .move-btn { display: none; }
+
+    .role-banner.auditor { background: var(--warn-soft); color: #fcd34d; }
+
+    /* 소속 전환 · 1차 설정 고밀도 글래스 모달 */
+    .profile-modal-bg {
+      position: fixed; inset: 0; z-index: 72;
+      background: rgba(2, 6, 14, 0.68);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .profile-modal {
+      width: min(440px, 100%); max-height: 90%;
+      background: var(--glass-bg-overlay);
+      backdrop-filter: saturate(190%) blur(28px);
+      -webkit-backdrop-filter: saturate(190%) blur(28px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 22px;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .profile-hd {
+      padding: 16px 18px 12px; border-bottom: 1px solid var(--glass-divider);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .profile-body {
+      padding: 4px 18px 16px; overflow-y: auto; display: flex; flex-direction: column;
+    }
+    .profile-row {
+      width: 100%; border: none; border-bottom: 1px solid var(--glass-divider); border-radius: 0;
+      background: transparent; padding: 13px 4px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      text-align: left; cursor: pointer; color: var(--text);
+      transition: background 0.14s, padding-left 0.14s;
+    }
+    .profile-row:last-of-type { border-bottom: none; }
+    .profile-row:hover { background: rgba(255, 255, 255, 0.05); }
+    .profile-row.is-active {
+      background: rgba(16, 185, 129, 0.10);
+      box-shadow: inset 3px 0 0 var(--accent);
+      padding-left: 10px;
+    }
+    .profile-ico {
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.07); border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center; color: var(--accent);
+    }
+    .profile-row.is-active .profile-ico {
+      background: var(--accent-soft); border-color: var(--accent-border);
+    }
+    .profile-ft {
+      padding: 12px 18px; border-top: 1px solid var(--glass-divider);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11.5px; color: var(--muted);
+    }
+    .kpi-grid-4 {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 1px solid var(--glass-divider); padding: 14px 0;
+    }
+    html.mode-portrait .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
   </style>
 </head>
 <body>
   <div id="appStage" class="app-stage">
     <div id="mainCol" class="shell">
-      <!-- 상단 고정 글래스 헤더 (PC: 상단 1줄 탭바 통합 / 모바일: 타이틀 + 잠금·권한) -->
+      <!-- 상단 고정 글래스 헤더 (PC: 역할별 상단 1줄 탭바 / 모바일: 타이틀 + 방향잠금 + 소속 전환 배지) -->
       <header class="sticky-shell">
         <div class="hd-left">
           <div class="hd-logo" id="hdLogo"></div>
           <div id="hdTitle" class="hd-title">공사통합관리</div>
-          <span class="ver-pill">v1.1.0</span>
+          <span class="ver-pill">v1.2.0</span>
         </div>
 
-        <!-- PC (>= 960px) 1줄 상단 탭바 -->
-        <nav class="desktop-top-tabs" aria-label="PC 상단 탭">
-          <button class="top-tab-btn is-active" data-nav="board"><span data-ico="board"></span><span>공정</span></button>
-          <button class="top-tab-btn" data-nav="schedule"><span data-ico="calendar"></span><span>일정</span></button>
-          <button class="top-tab-btn" data-nav="docs"><span data-ico="folder"></span><span>문서</span></button>
-          <button class="top-tab-btn" data-nav="logs"><span data-ico="shieldCheck"></span><span>기록</span></button>
-          <button class="top-tab-btn" data-nav="tools"><span data-ico="sliders"></span><span>도구</span></button>
-        </nav>
+        <!-- PC (>= 960px) 역할별 1줄 상단 탭바 (동적 렌더링) -->
+        <nav id="desktopTopTabs" class="desktop-top-tabs" aria-label="PC 상단 탭"></nav>
 
         <div class="hd-right">
           <button id="btnOrientLock" class="btn-glass" style="padding:5px 8px;font-size:11.5px;" title="화면 방향 잠금 전환"></button>
           <button id="btnInstallApp" class="btn-glass is-active hidden" style="padding:5px 8px;font-size:11.5px;"></button>
-          <div class="seg" title="권한 전환">
-            <button class="role-btn active" data-role="ADMIN">담당</button>
-            <button class="role-btn" data-role="TAPPING">태핑</button>
-            <button class="role-btn" data-role="CONTRACTOR">협력사</button>
-          </div>
+          <button id="btnProfileSwitch" class="btn-glass is-active" style="padding:5px 10px;font-size:11.5px;" title="소속 전환 · 1차 설정"></button>
         </div>
       </header>
 
@@ -789,7 +837,12 @@
       <!-- 1층: 단일 반투명 글래스 메인 패널 (딱 1겹만!) -->
       <main class="workspace">
         <div class="panel">
-          <!-- TAB 1: 공정관리 -->
+          <!-- TAB 0: 관리자 · 보안 감사 현황판 (AUDITOR 전용) -->
+          <section id="tab-overview" class="view-pane hidden">
+            <div id="overviewBody" class="scroll-body"></div>
+          </section>
+
+          <!-- TAB 1: 공정관리 (담당자: 전체 / 협력사: 내 계약 공사 공정) -->
           <section id="tab-board" class="view-pane">
             <div class="filter-bar">
               <div style="position:relative;display:flex;align-items:center;flex-shrink:0;">
@@ -806,7 +859,7 @@
                 <button class="view-btn" data-view="card">목록</button>
               </div>
               <div id="grpBar" style="display:flex;gap:5px;">
-                <button class="chip on grp" data-grp="approval">품의</button>
+                <button class="chip on grp" data-grp="approval" id="grpApprovalChip">품의</button>
                 <button class="chip on grp" data-grp="permit">인허가</button>
                 <button class="chip on grp" data-grp="docs">서류</button>
                 <button class="chip on grp" data-grp="pipe">배관</button>
@@ -824,12 +877,12 @@
             <div id="cardView" class="scroll-body hidden"></div>
           </section>
 
-          <!-- TAB 2: 스마트 다크 글래스 캘린더 (대한민국 공휴일 포함) -->
+          <!-- TAB 2: 스마트 월간 캘린더 (노조 집행부 앱 v2.38.1 방식 + 공휴일) -->
           <section id="tab-schedule" class="view-pane hidden">
             <div id="gcalMount" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;"></div>
           </section>
 
-          <!-- TAB 3: 2차원 문서함 -->
+          <!-- TAB 3: 2차원 문서함 / 공유 도면·서류 제출함 -->
           <section id="tab-docs" class="view-pane hidden">
             <div class="filter-bar">
               <div class="seg">
@@ -842,7 +895,7 @@
                 <option value="INTERNAL">사내용</option>
               </select>
               <div style="flex:1;"></div>
-              <button class="btn-glass is-active" onclick="quickUploadAny()"><span data-ico="upload"></span>파일 등록</button>
+              <button id="btnQuickUpload" class="btn-glass is-active" onclick="quickUploadAny()"><span data-ico="upload"></span>파일 등록</button>
             </div>
             <div class="docs-split">
               <div id="docTree" class="tree-col"></div>
@@ -850,13 +903,15 @@
             </div>
           </section>
 
-          <!-- TAB 4: 사외 데이터 자동 통로 & 기록 -->
+          <!-- TAB 4: 사외 데이터 자동 통로 & 공식 완료자료 반입 로그 -->
           <section id="tab-logs" class="view-pane hidden">
             <div class="filter-bar">
-              <button class="btn-glass is-active" onclick="simLog(true,'시공도면_확정.pdf','사내→사외','허용 도면 즉시 공유')"><span data-ico="checkCircle"></span>도면 통과</button>
-              <button class="btn-glass is-danger" onclick="simLog(false,'내부품의_금액.pdf','사내→사외','사내용 기밀 자동 차단')"><span data-ico="alertCircle"></span>기밀 차단</button>
-              <button class="btn-glass is-danger" onclick="simLog(false,'전체폴더.zip','사내→사외','일괄 다운로드 차단')"><span data-ico="alertCircle"></span>일괄 차단</button>
-              <button class="btn-glass is-danger" onclick="simLog(false,'정산툴.exe','사외→사내','실행파일 차단')"><span data-ico="alertCircle"></span>.exe 차단</button>
+              <button class="btn-glass is-active" onclick="runGateTest('시공도면_확정.pdf','SHARED','사내→사외')"><span data-ico="checkCircle"></span>도면 통과</button>
+              <button class="btn-glass is-danger" onclick="runGateTest('내부품의_금액.pdf','INTERNAL','사내→사외')"><span data-ico="alertCircle"></span>기밀 차단</button>
+              <button class="btn-glass is-danger" onclick="runGateTest('전체폴더.zip','SHARED','사내→사외')"><span data-ico="alertCircle"></span>일괄 차단</button>
+              <button class="btn-glass is-danger" onclick="runGateTest('정산툴.exe','SHARED','사외→사내')"><span data-ico="alertCircle"></span>.exe 차단</button>
+              <div style="flex:1;"></div>
+              <button class="btn-glass is-active" onclick="exportOfficialHandover()"><span data-ico="download"></span>공식 완료자료 반입</button>
             </div>
             <div id="logList" class="scroll-body"></div>
           </section>
@@ -864,6 +919,16 @@
           <!-- TAB 5: 도구 및 설정 (평탄화 구분선 리스트) -->
           <section id="tab-tools" class="view-pane hidden">
             <div class="scroll-body">
+              <div class="tools-sec-title"><span data-ico="sliders"></span>소속 · 시작 화면 설정</div>
+              <button class="set-row" onclick="openProfileModal()">
+                <div>현재 소속 전환 (담당자 · 태핑 · 협력사 · 감사)<small id="toolsProfileSub">현재: 이설공사 담당자</small></div>
+                <span data-ico="chevronRight"></span>
+              </button>
+              <label class="set-row" style="cursor:pointer;">
+                <div>시작 시 소속 선택(로그인) 화면 표시<small>테스트 중에는 꺼두면 로그인 없이 바로 열립니다</small></div>
+                <input type="checkbox" id="chkLoginOnStartTools" style="width:18px;height:18px;accent-color:var(--accent);" />
+              </label>
+
               <div class="tools-sec-title"><span data-ico="lock"></span>화면 방향 잠금 (모바일 세로 · 가로)</div>
               <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">
                 세로 고정 또는 가로 고정을 켜면 OS 회전 잠금과 물리 역회전 잠금이 함께 동작해 폰을 기울여도 화면이 돌아가지 않습니다.
@@ -874,7 +939,11 @@
                 <button class="orient-opt" data-orient="landscape" style="flex:1;padding:8px;">가로 고정</button>
               </div>
 
-              <div class="tools-sec-title"><span data-ico="download"></span>엑셀 · 아웃룩 내보내기</div>
+              <div class="tools-sec-title"><span data-ico="download"></span>공식 완료자료 반입 · 엑셀 · 아웃룩 내보내기</div>
+              <button class="set-row" onclick="exportOfficialHandover()">
+                <div>공식 완료자료 사내 반입 패키지 (.csv)<small>오라클 직접 연동 없이 완료 확정 공사와 서류만 단방향 추출</small></div>
+                <span data-ico="chevronRight"></span>
+              </button>
               <button class="set-row" onclick="exportTapCsv()">
                 <div>태핑파트 공유 엑셀 내려받기<small>연결 1~5차 일정만 추린 CSV 파일</small></div>
                 <span data-ico="chevronRight"></span>
@@ -903,12 +972,12 @@
               </button>
 
               <div style="font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:16px;">
-                공개 GitHub 시연용 버전은 100% 가상 샘플만 포함하며, 입력·수정한 데이터는 서버로 전송되지 않고 현재 기기 브라우저에만 저장됩니다.
+                공개 GitHub 시연용 버전은 100% 가상 샘플만 포함하며, 입력·수정한 데이터는 현재 기기 브라우저에만 저장됩니다.
               </div>
 
               <footer class="util-footer">
-                <span>공사통합관리 v1.1.0</span><span>·</span>
-                <span>My Glass App OS</span><span>·</span>
+                <span>공사통합관리 v1.2.0</span><span>·</span>
+                <button onclick="openProfileModal()">소속 전환</button><span>·</span>
                 <button onclick="startBlankLedger()">빈 장부</button><span>·</span>
                 <button onclick="resetDemo()">샘플 초기화</button><span>·</span>
                 <button onclick="triggerInstall()">앱 설치</button>
@@ -920,20 +989,20 @@
 
       <button id="fabAdd" class="fab" title="새 공사 추가"></button>
 
-      <!-- 모바일 하단 반투명 플로팅 알약 탭바 (< 960px 또는 세로 고정) -->
+      <!-- 모바일 하단 반투명 플로팅 알약 탭바 (역할별 동적 렌더링) -->
       <div id="mobileDockBackdrop" class="mobile-dock-backdrop"></div>
       <div id="mobileDockSheet" class="mobile-dock-sheet" aria-label="전체 메뉴">
         <button class="sheet-tile" id="sheetToolsBtn">
           <span data-ico="sliders"></span>
           <div>도구 · 설정<small>내보내기 · 초기화</small></div>
         </button>
+        <button class="sheet-tile" id="sheetProfileBtn">
+          <span data-ico="shieldCheck"></span>
+          <div>소속 전환<small id="sheetProfileSub">현재: 담당자</small></div>
+        </button>
         <button class="sheet-tile" id="sheetOrientBtn">
           <span data-ico="lock"></span>
           <div>화면 방향 잠금<small id="sheetOrientSub">현재: 자동</small></div>
-        </button>
-        <button class="sheet-tile" id="sheetExportBtn">
-          <span data-ico="download"></span>
-          <div>전체 CSV 저장<small>엑셀 호환 내보내기</small></div>
         </button>
         <button class="sheet-tile" id="sheetInstallBtn">
           <span data-ico="smartphone"></span>
@@ -942,33 +1011,7 @@
       </div>
 
       <div id="mobileDockRoot" class="mobile-dock-root">
-        <nav id="mobileDockPill" class="mobile-dock-pill" aria-label="모바일 하단 메뉴">
-          <button class="mobile-dock-btn is-active" data-nav="board">
-            <span data-ico="board"></span>
-            <span class="mobile-dock-btn-txt">공정</span>
-          </button>
-          <button class="mobile-dock-btn" data-nav="schedule">
-            <span data-ico="calendar"></span>
-            <span class="mobile-dock-btn-txt">일정</span>
-          </button>
-          <button class="mobile-dock-btn" data-nav="docs">
-            <span data-ico="folder"></span>
-            <span class="mobile-dock-btn-txt">문서</span>
-          </button>
-          <button class="mobile-dock-btn" data-nav="logs">
-            <span data-ico="shieldCheck"></span>
-            <span class="mobile-dock-btn-txt">기록</span>
-          </button>
-          <!-- 동적 활성 5번째 슬롯 (추가 탭 선택 시 고유 아이콘·이름으로 활성화) -->
-          <button id="dockExtraSlot" class="mobile-dock-btn hidden" data-nav="tools">
-            <span id="dockExtraIco"></span>
-            <span id="dockExtraTxt" class="mobile-dock-btn-txt">도구</span>
-          </button>
-          <button id="dockMoreBtn" class="mobile-dock-btn" type="button">
-            <span data-ico="more"></span>
-            <span class="mobile-dock-btn-txt">전체</span>
-          </button>
-        </nav>
+        <nav id="mobileDockPill" class="mobile-dock-pill" aria-label="모바일 하단 메뉴"></nav>
       </div>
     </div>
 
@@ -992,16 +1035,41 @@
       <div id="drwBody" class="drw-body"></div>
     </aside>
 
+    <!-- 소속 전환 · 1차 설정 고밀도 글래스 모달 -->
+    <div id="profileModalBg" class="profile-modal-bg hidden">
+      <div class="profile-modal" role="dialog" aria-label="소속 선택">
+        <div class="profile-hd">
+          <div>
+            <div style="font-size:15px;font-weight:800;color:var(--text);">공사통합관리 · 소속 선택</div>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">선택한 소속에 꼭 필요한 메뉴와 데이터만 전용 화면으로 열립니다.</div>
+          </div>
+          <button id="btnCloseProfile" class="btn-glass" style="padding:5px 8px;"></button>
+        </div>
+        <div id="profileListBody" class="profile-body"></div>
+        <div class="profile-ft">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <input type="checkbox" id="chkLoginOnStartModal" style="width:15px;height:15px;accent-color:var(--accent);" />
+            <span>다음 실행 시 이 화면 먼저 보기</span>
+          </label>
+          <span style="color:var(--accent);font-weight:700;">자동 저장됨</span>
+        </div>
+      </div>
+    </div>
+
     <div id="toast" class="toast hidden"></div>
   </div><!-- /#appStage -->
 
   <script src="./js/glass-dock-kit.js"></script>
+  <script src="./js/auth-session.js"></script>
+  <script src="./js/gate-block.js"></script>
   <script src="./js/project-block.js"></script>
   <script src="./js/calendar-block.js"></script>
   <script src="./js/calendar-ui.js"></script>
   <script>
-    const APP_VERSION = '1.1.0';
+    const APP_VERSION = '1.2.0';
     const GK = window.GlassKit;
+    const ASB = window.AuthSessionBlock;
+    const SGB = window.SecurityGateBlock;
     const PB = window.ProjectBlock;
     const CB = window.CalendarBlock;
     const ico = (name, clsName) => GK.ico(name, clsName);
@@ -1014,8 +1082,10 @@
     $('hdLogo').innerHTML = ico('layers');
     $('fabAdd').innerHTML = ico('plus');
     $('btnCloseDrw').innerHTML = `${ico('x')} 닫기`;
+    $('btnCloseProfile').innerHTML = ico('x');
     $('btnInstallApp').innerHTML = `${ico('smartphone')} 설치`;
 
+    const session = new ASB.AuthSession();
     const repo = new PB.LocalProjectRepository();
     const calService = new CB.CalendarService();
     const loaded = repo.load() || PB.createSampleData();
@@ -1025,9 +1095,9 @@
     let memos = loaded.memos;
     let logs = loaded.logs;
 
-    let activeNav = 'board';
+    let role = session.roleId;
+    let activeNav = session.profile.defaultTab;
     let moreSheetOpen = false;
-    let role = 'ADMIN';
     let grps = { approval: true, permit: true, docs: true, pipe: true, conn: true };
     let collapsed = new Set();
     let userViewOverride = null;
@@ -1047,8 +1117,14 @@
       l_app:'인허가', l_ok:'인허가', l_done:'인허가',
       d_des:'설계', d_cp:'설계', d_bp:'설계', d_con:'계약', d_mat:'계약', d_chk:'안전', d_gis:'준공',
     };
-    const NAV_TITLES = { board: '공사통합관리', schedule: '일정 캘린더', docs: '2차원 문서함', logs: '자동 보안·기록', tools: '도구 및 설정' };
-    const EXTRA_TABS = { tools: { label: '도구', icon: 'sliders' } };
+    const TAB_ICONS = {
+      overview: 'layers',
+      board: 'board',
+      schedule: 'calendar',
+      docs: 'folder',
+      logs: 'shieldCheck',
+      tools: 'sliders',
+    };
     let expandedBoardStage = null;
     let expandedCardPid = null;
     let expandedDrawerStage = null;
@@ -1250,13 +1326,14 @@
       return board.filter({
         region: $('qRegion').value,
         keyword: $('qSearch').value,
-        allowedIds: role === 'CONTRACTOR' ? ['P1'] : null,
+        allowedIds: session.profile.allowedProjectIds,
       });
     }
     function scopedFiles() {
-      if (role === 'CONTRACTOR') return files.filter((f) => f.pid === 'P1' && f.scope === 'SHARED');
-      if (role === 'TAPPING') return files.filter((f) => f.scope === 'SHARED');
-      return files;
+      return session.filterFiles(files);
+    }
+    function scopedMemos() {
+      return session.filterMemos(memos);
     }
 
     function cls(v) {
@@ -1268,18 +1345,20 @@
       return '';
     }
 
-    // ==================== 모바일 플로팅 독 & 전체 2×2 시트 ====================
+    // ==================== 모바일 플로팅 독 & 역할별 동적 네비게이션 ====================
     function closeMoreSheet() {
       moreSheetOpen = false;
       $('mobileDockBackdrop').classList.remove('is-open');
       $('mobileDockSheet').classList.remove('is-open');
-      $('dockMoreBtn').classList.remove('is-active');
+      const mb = $('dockMoreBtn');
+      if (mb) mb.classList.remove('is-active');
     }
     function toggleMoreSheet() {
       moreSheetOpen = !moreSheetOpen;
       $('mobileDockBackdrop').classList.toggle('is-open', moreSheetOpen);
       $('mobileDockSheet').classList.toggle('is-open', moreSheetOpen);
-      $('dockMoreBtn').classList.toggle('is-active', moreSheetOpen);
+      const mb = $('dockMoreBtn');
+      if (mb) mb.classList.toggle('is-active', moreSheetOpen);
       if (moreSheetOpen) dockEngine.setCompact(false);
     }
 
@@ -1292,46 +1371,132 @@
     });
 
     function switchNav(nav) {
-      activeNav = nav;
+      activeNav = session.isTabAllowed(nav) ? nav : session.profile.defaultTab;
       closeMoreSheet();
       closeDrawer();
       dockEngine.resetOnTabChange();
       renderAll();
     }
 
+    function renderDynamicNav() {
+      const prof = session.profile;
+      if (!session.isTabAllowed(activeNav)) {
+        activeNav = prof.defaultTab;
+      }
+
+      // PC 상단 1줄 탭바 (역할별 허용 탭만 렌더링)
+      const topNav = $('desktopTopTabs');
+      topNav.innerHTML = prof.allTabs.map((id) =>
+        `<button class="top-tab-btn ${id === activeNav ? 'is-active' : ''}" data-nav="${id}">${ico(TAB_ICONS[id] || 'layers')}${prof.tabLabels[id] || id}</button>`
+      ).join('');
+      topNav.querySelectorAll('.top-tab-btn').forEach((b) => {
+        b.onclick = () => switchNav(b.dataset.nav);
+      });
+
+      // 모바일 하단 플로팅 알약 탭바 (primaryTabs + 동적 extra 슬롯 + 전체 버튼)
+      const hasExtra = prof.extraTabs.includes(activeNav);
+      const pill = $('mobileDockPill');
+      pill.classList.toggle('has-extra', hasExtra);
+      let dockHtml = prof.primaryTabs.map((id) =>
+        `<button class="mobile-dock-btn ${id === activeNav ? 'is-active' : ''}" data-nav="${id}">${ico(TAB_ICONS[id] || 'layers')}<span class="dock-txt">${prof.tabLabels[id] || id}</span></button>`
+      ).join('');
+      if (hasExtra) {
+        dockHtml += `<button class="mobile-dock-btn is-active" data-nav="${activeNav}">${ico(TAB_ICONS[activeNav] || 'sliders')}<span class="dock-txt">${prof.tabLabels[activeNav] || activeNav}</span></button>`;
+      }
+      dockHtml += `<button class="mobile-dock-btn ${moreSheetOpen ? 'is-active' : ''}" id="dockMoreBtn">${ico('more')}<span class="dock-txt">전체</span></button>`;
+      pill.innerHTML = dockHtml;
+      pill.querySelectorAll('.mobile-dock-btn[data-nav]').forEach((b) => {
+        b.onclick = () => switchNav(b.dataset.nav);
+      });
+      const mb = $('dockMoreBtn');
+      if (mb) mb.onclick = toggleMoreSheet;
+    }
+
+    // ==================== 소속 전환 · 1차 설정 모달 ====================
+    function syncLoginStartCheckboxes() {
+      const flag = session.requireLoginOnStart;
+      if ($('chkLoginOnStartModal')) $('chkLoginOnStartModal').checked = flag;
+      if ($('chkLoginOnStartTools')) $('chkLoginOnStartTools').checked = flag;
+    }
+
+    window.openProfileModal = function openProfileModal() {
+      closeMoreSheet();
+      closeDrawer();
+      dockEngine.setCompact(false);
+      $('profileListBody').innerHTML = ASB.ROLE_ORDER.map((id) => {
+        const p = ASB.ROLE_PROFILES[id];
+        const active = id === role;
+        return `
+          <button class="profile-row ${active ? 'is-active' : ''}" onclick="selectRoleProfile('${id}')">
+            <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;">
+              <div style="width:32px;height:32px;border-radius:10px;background:${active ? 'var(--accent-soft)' : 'rgba(255,255,255,0.06)'};border:1px solid ${active ? 'var(--accent-border)' : 'var(--glass-border)'};display:flex;align-items:center;justify-content:center;color:${active ? 'var(--accent)' : 'var(--text)'};flex-shrink:0;">
+                ${ico(p.icon)}
+              </div>
+              <div style="min-width:0;flex:1;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <b style="font-size:13.5px;color:var(--text);">${p.fullName}</b>
+                  <span style="font-size:11px;color:var(--muted);">${p.org}</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:3px;">${p.desc}</div>
+              </div>
+              <span class="pill ${active ? 'c-done' : ''}" style="flex-shrink:0;">${active ? '사용중' : '전환'}</span>
+            </div>
+          </button>`;
+      }).join('');
+      syncLoginStartCheckboxes();
+      $('profileModalBg').classList.remove('hidden');
+    };
+
+    window.closeProfileModal = function closeProfileModal() {
+      $('profileModalBg').classList.add('hidden');
+    };
+
+    window.selectRoleProfile = function selectRoleProfile(roleId) {
+      if (!session.setRole(roleId)) return;
+      role = session.roleId;
+      activeNav = session.profile.defaultTab;
+      expandedBoardStage = null;
+      expandedCardPid = null;
+      expandedDrawerStage = null;
+      key2D = 'ALL';
+      closeProfileModal();
+      closeDrawer();
+      dockEngine.resetOnTabChange();
+      renderAll();
+      toast(`소속 전환: ${session.profile.fullName}`);
+    };
+
     function renderChrome() {
       applyLayoutClasses();
-      $('hdTitle').textContent = NAV_TITLES[activeNav] || '공사통합관리';
+      const prof = session.profile;
+      renderDynamicNav();
 
-      // PC 상단 탭바 동기화
-      document.querySelectorAll('.top-tab-btn').forEach((b) => {
-        b.classList.toggle('is-active', b.dataset.nav === activeNav);
-      });
+      $('hdTitle').textContent = (prof.tabTitles && prof.tabTitles[activeNav]) || '공사통합관리';
+      $('btnProfileSwitch').innerHTML = `${ico(prof.icon)} ${prof.label} ${ico('chevronDown')}`;
+      if ($('toolsProfileSub')) $('toolsProfileSub').textContent = `현재: ${prof.fullName} (${prof.org})`;
+      if ($('sheetProfileSub')) $('sheetProfileSub').textContent = `현재: ${prof.label}`;
+      syncLoginStartCheckboxes();
 
-      // 모바일 하단 알약 바 + 동적 5번째 슬롯 동기화
-      const extraDef = EXTRA_TABS[activeNav];
-      const extraSlot = $('dockExtraSlot');
-      const pill = $('mobileDockPill');
-      if (extraDef) {
-        extraSlot.dataset.nav = activeNav;
-        $('dockExtraIco').innerHTML = ico(extraDef.icon);
-        $('dockExtraTxt').textContent = extraDef.label;
-        extraSlot.classList.remove('hidden');
-        extraSlot.classList.add('is-active');
-        pill.classList.add('has-extra');
-      } else {
-        extraSlot.classList.add('hidden');
-        extraSlot.classList.remove('is-active');
-        pill.classList.remove('has-extra');
-      }
-      document.querySelectorAll('.mobile-dock-btn[data-nav]').forEach((b) => {
-        if (b.id === 'dockExtraSlot') return;
-        b.classList.toggle('is-active', b.dataset.nav === activeNav);
-      });
+      // 전체 2x2 시트 도구 타일 권한 반영
+      const canTools = session.isTabAllowed('tools');
+      $('sheetToolsBtn').classList.toggle('hidden', !canTools);
       $('sheetToolsBtn').classList.toggle('is-active', activeNav === 'tools');
 
-      ['board', 'schedule', 'docs', 'logs', 'tools'].forEach((n) => $('tab-' + n).classList.toggle('hidden', n !== activeNav));
-      document.querySelectorAll('.role-btn').forEach((b) => b.classList.toggle('active', b.dataset.role === role));
+      // 탭 영역 전환
+      ['overview', 'board', 'schedule', 'docs', 'logs', 'tools'].forEach((n) => {
+        const el = $('tab-' + n);
+        if (el) el.classList.toggle('hidden', n !== activeNav);
+      });
+
+      // 역할별 필터·업로드 버튼 라벨 최적화
+      if ($('grpApprovalChip')) $('grpApprovalChip').classList.toggle('hidden', !prof.canSeeApproval);
+      if ($('docScope')) {
+        $('docScope').classList.toggle('hidden', !prof.canSeeInternalDocs);
+        if (!prof.canSeeInternalDocs) $('docScope').value = 'ALL';
+      }
+      if ($('btnQuickUpload')) {
+        $('btnQuickUpload').innerHTML = `${ico('upload')}${role === 'CONTRACTOR' ? '서류 제출' : '파일 등록'}`;
+      }
 
       // 화면 방향 잠금 버튼 동기화
       const lockBtn = $('btnOrientLock');
@@ -1345,16 +1510,16 @@
       document.querySelectorAll('.view-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === mode));
       document.querySelectorAll('.grp').forEach((b) => b.classList.toggle('on', grps[b.dataset.grp]));
       $('grpBar').classList.toggle('hidden', mode !== 'grid');
-      $('fabAdd').classList.toggle('hidden', activeNav !== 'board' || role !== 'ADMIN');
+      $('fabAdd').classList.toggle('hidden', activeNav !== 'board' || !prof.canEditStructure);
 
+      // 역할 안내 배너
       const rb = $('roleBanner');
-      if (role === 'ADMIN') rb.className = 'role-banner hidden';
-      else if (role === 'TAPPING') {
-        rb.className = 'role-banner tapping';
-        rb.innerHTML = `${ico('info')} 태핑파트 보기: 연결 일정·공유 문서 중심 (내부 품의 비노출)`;
+      if (!prof.bannerText) {
+        rb.className = 'role-banner hidden';
       } else {
-        rb.className = 'role-banner contractor';
-        rb.innerHTML = `${ico('shieldCheck')} 협력사 보기: 계약 공사 1건만 표시 · 사내용 기밀 자동 차단`;
+        rb.className = `role-banner ${prof.bannerTone}`;
+        const bannerIco = prof.id === 'TAPPING' ? 'link' : 'shieldCheck';
+        rb.innerHTML = `${ico(bannerIco)} ${prof.bannerText}`;
       }
     }
 
@@ -1382,18 +1547,20 @@
       const sLabel = (PB.STAGE_LABELS && PB.STAGE_LABELS[code]) || code;
       const curSt = (p && p.stages[code]) ? p.stages[code].status : '';
       const list = filesForStage(pid, code);
+      const isReadOnly = role === 'AUDITOR';
+      const prof = session.profile;
       return `
         <div class="stage-panel">
           <div class="stage-panel-hd">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <b style="display:inline-flex;align-items:center;gap:5px;color:var(--accent);">${ico('folder')} ${sLabel}</b>
               <span style="color:var(--muted);font-size:11.5px;">파일 ${list.length}건</span>
-              <select class="tag-sel ${cls(curSt)}" onchange="setStageVal('${pid}','${code}',this.value)" onclick="event.stopPropagation()">
-                ${stageOptionsHtml(curSt)}
-              </select>
+              ${isReadOnly
+                ? `<span class="pill ${cls(curSt)}">${curSt || '-'}</span>`
+                : `<select class="tag-sel ${cls(curSt)}" onchange="setStageVal('${pid}','${code}',this.value)" onclick="event.stopPropagation()">${stageOptionsHtml(curSt)}</select>`}
             </div>
             <div style="display:flex;gap:6px;align-items:center;">
-              <button class="btn-glass is-active" style="padding:4px 9px;font-size:11px;" onclick="uploadStageFile('${pid}','${code}')">${ico('plus')} 파일 추가</button>
+              ${isReadOnly ? '' : `<button class="btn-glass is-active" style="padding:4px 9px;font-size:11px;" onclick="uploadStageFile('${pid}','${code}')">${ico('plus')} ${role === 'CONTRACTOR' ? '서류 제출' : '파일 추가'}</button>`}
               <button class="btn-glass" style="padding:4px 8px;font-size:11px;" onclick="closeStageExpand()">${ico('x')} 접기</button>
             </div>
           </div>
@@ -1407,11 +1574,71 @@
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                 <span class="pill ${f.scope === 'SHARED' ? 'c-done' : 'c-err'}">${f.scope === 'SHARED' ? '공유' : '사내용'}</span>
-                ${role === 'ADMIN' ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
+                ${prof.canChangeScope ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
               </div>
             </div>
-          `).join('') : `<div style="font-size:11.5px;color:var(--muted);padding:6px 0;">이 공종에 등록된 파일이 없습니다. 위 [파일 추가] 버튼으로 바로 등록해 보세요.</div>`}
+          `).join('') : `<div style="font-size:11.5px;color:var(--muted);padding:6px 0;">이 공종에 등록된 파일이 없습니다.${isReadOnly ? '' : ' 위 버튼으로 바로 등록해 보세요.'}</div>`}
         </div>`;
+    }
+
+    // ==================== TAB 0: 관리자 · 보안 감사 현황판 (AUDITOR) ====================
+    function renderOverview() {
+      const allProjs = board.all();
+      const sum = board.summary();
+      const official = SGB.SecurityGate.collectOfficialCompleted(allProjs, files);
+      const logSum = SGB.SecurityGate.summarizeLogs(logs);
+
+      $('overviewBody').innerHTML = `
+        <div class="kpi-grid-4">
+          <div class="kpi-box"><small>전체 공사</small><b>${sum.total}건</b></div>
+          <div class="kpi-box"><small>진행중</small><b style="color:var(--info);">${sum.inProgress}건</b></div>
+          <div class="kpi-box"><small>공식 완료(반입대상)</small><b style="color:var(--accent);">${official.completedProjects.length}건</b></div>
+          <div class="kpi-box"><small>통로 자동 차단</small><b style="color:#fca5a5;">${logSum.blocked}건</b></div>
+        </div>
+
+        <div class="tools-sec-title"><span data-ico="download">${ico('download')}</span>공식 완료자료 사내 반입 게이트 (단방향)</div>
+        <div class="list-row">
+          <div style="font-size:12.5px;color:var(--muted);line-height:1.55;">
+            사내 오라클 DB에 실시간 연결하지 않고, <b style="color:var(--text);">공사완료</b>로 확정된 공사와 최종 서류 목록만 검증된 공식 반입 패키지(.csv)로 단방향 추출합니다.
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+            <button class="btn-glass is-active" onclick="exportOfficialHandover()">${ico('download')} 공식 완료자료 반입 (${official.completedProjects.length}건 · 서류 ${official.officialFiles.length}건)</button>
+            <button class="btn-glass" onclick="switchNav('logs')">${ico('shieldCheck')} 보안 감사 로그 (${logSum.total}건)</button>
+          </div>
+        </div>
+        ${official.completedProjects.length ? official.completedProjects.map((p) => {
+          const pFiles = official.officialFiles.filter((f) => f.pid === p.projectId);
+          return `<div class="list-row" style="cursor:pointer;" onclick="openDrawer('${p.projectId}','file')">
+            <div class="card-top">
+              <div class="card-title">${p.name}</div>
+              <span class="pill c-done">공식 완료</span>
+            </div>
+            <div class="card-meta"><span>${p.code} · ${p.region} · 첨부 서류 ${pFiles.length}건</span><span>상세 보기</span></div>
+          </div>`;
+        }).join('') : `<div class="list-row" style="color:var(--muted);font-size:12px;">현재 공사완료 확정 건이 없습니다. 공사가 완료 상태로 바뀌면 자동으로 공식 반입 목록에 집계됩니다.</div>`}
+
+        <div class="tools-sec-title"><span data-ico="layers">${ico('layers')}</span>전체 이설공사 진행 현황 (읽기 전용)</div>
+        ${allProjs.length ? allProjs.map((p) => {
+          const doneDoc = DOC_COLS.filter(([k]) => p.stages[k] && p.stages[k].status === '완료').length;
+          const fCnt = files.filter((f) => f.pid === p.projectId).length;
+          return `<div class="list-row" style="cursor:pointer;" onclick="openDrawer('${p.projectId}','edit')">
+            <div class="card-top">
+              <div class="card-title">${p.name}</div>
+              <span class="pill ${cls(p.status)}">${p.status}</span>
+            </div>
+            <div class="card-meta">
+              <span>${p.majorGroup} · ${p.minorGroup} · ${p.code}</span>
+              <span>서류 ${doneDoc}/${DOC_COLS.length} · 파일 ${fCnt}건</span>
+            </div>
+          </div>`;
+        }).join('') : `<div class="list-row" style="color:var(--muted);font-size:12px;">등록된 공사가 없습니다.</div>`}
+
+        <footer class="util-footer">
+          <span>공사통합관리 v${APP_VERSION}</span><span>·</span>
+          <button onclick="openProfileModal()">소속 전환</button><span>·</span>
+          <button onclick="switchNav('tools')">도구·설정</button>
+        </footer>
+      `;
     }
 
     function renderBoard() {
@@ -1426,7 +1653,8 @@
     }
 
     function renderGrid(list) {
-      const showApp = grps.approval && role === 'ADMIN';
+      const prof = session.profile;
+      const showApp = grps.approval && prof.canSeeApproval;
       const showPer = grps.permit && role !== 'TAPPING';
       const showDoc = grps.docs;
       const showPipe = grps.pipe;
@@ -1458,7 +1686,7 @@
         }
         if (collapsed.has('S:' + p.majorGroup + '|' + p.minorGroup)) return;
 
-        const mCnt = memos.filter((m) => m.pid === p.projectId && (role === 'ADMIN' || m.scope === 'SHARED')).length;
+        const mCnt = scopedMemos().filter((m) => m.pid === p.projectId).length;
         const fCnt = scopedFiles().filter((f) => f.pid === p.projectId).length;
 
         const cell = (code) => {
@@ -1481,14 +1709,16 @@
             <div class="name-row">
               <span class="name-txt" onclick="openDrawer('${p.projectId}','edit')">${p.name}</span>
               <span class="mini-btns">
-                ${role === 'ADMIN' ? `<button class="move-btn" onclick="moveRow('${p.projectId}','up')" title="위로">${ico('arrowUp')}</button><button class="move-btn" onclick="moveRow('${p.projectId}','down')" title="아래로">${ico('arrowDown')}</button>` : ''}
+                ${prof.canEditStructure ? `<button class="move-btn" onclick="moveRow('${p.projectId}','up')" title="위로">${ico('arrowUp')}</button><button class="move-btn" onclick="moveRow('${p.projectId}','down')" title="아래로">${ico('arrowDown')}</button>` : ''}
                 <button onclick="openDrawer('${p.projectId}','memo')" title="메모">${ico('note')}${mCnt}</button>
                 <button onclick="openDrawer('${p.projectId}','file')" title="파일">${ico('paperclip')}${fCnt}</button>
               </span>
             </div>
           </td>
           <td class="sticky-2 edit ${cls(p.status)}" style="padding:0;">
-            <select class="cell-sel" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>
+            ${prof.canEditStructure
+              ? `<select class="cell-sel" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>`
+              : `<span style="font-weight:700;font-size:11.5px;">${p.status}</span>`}
           </td>
           ${showApp ? APP_COLS.map(([c]) => cell(c)).join('') : ''}
           ${showPer ? PER_COLS.map(([c]) => cell(c)).join('') : ''}
@@ -1501,10 +1731,11 @@
           html += `<tr class="stage-expand-row"><td colspan="${span}">${renderStageFilesBlock(p.projectId, expandedBoardStage.code)}</td></tr>`;
         }
       });
-      $('sBody').innerHTML = html || `<tr><td colspan="${span}" style="padding:36px;color:var(--muted);">표시할 공사가 없습니다. 우측 하단 + 버튼으로 새 공사를 등록해 주세요.</td></tr>`;
+      $('sBody').innerHTML = html || `<tr><td colspan="${span}" style="padding:36px;color:var(--muted);">표시할 공사가 없습니다.</td></tr>`;
     }
 
     function renderCards(sub, list) {
+      const prof = session.profile;
       const sum = sub.summary();
       let html = `<div class="kpi-strip">
         <div class="kpi-box"><small>전체</small><b>${sum.total}건</b></div>
@@ -1513,14 +1744,14 @@
       </div>`;
 
       const cardStageList = [
-        ...(role === 'ADMIN' ? [['p_doc', '공문'], ['p_plan', '보고'], ['p_pay', '입금']] : []),
+        ...(prof.canSeeApproval ? [['p_doc', '공문'], ['p_plan', '보고'], ['p_pay', '입금']] : []),
         ...(role !== 'TAPPING' ? [['l_app', '신청'], ['l_ok', '허가']] : []),
         ['d_des', '설계'], ['d_bp', '패스'], ['d_chk', '기검'], ['d_gis', 'GIS'],
       ];
 
       let lastM = '', lastS = '';
       if (!list.length) {
-        html += `<div style="text-align:center;padding:44px 12px;color:var(--muted);">등록된 공사가 없습니다. 우측 하단 + 버튼으로 공사를 추가해 주세요.</div>`;
+        html += `<div style="text-align:center;padding:44px 12px;color:var(--muted);">표시할 공사가 없습니다.</div>`;
       }
       list.forEach((p) => {
         if (p.majorGroup !== lastM) {
@@ -1534,7 +1765,7 @@
 
         const p1 = p.schedules.pipe_1;
         const c1 = p.schedules.conn_1;
-        const mCnt = memos.filter((m) => m.pid === p.projectId && (role === 'ADMIN' || m.scope === 'SHARED')).length;
+        const mCnt = scopedMemos().filter((m) => m.pid === p.projectId).length;
         const fCnt = scopedFiles().filter((f) => f.pid === p.projectId).length;
         const doneDoc = DOC_COLS.filter(([k]) => p.stages[k] && p.stages[k].status === '완료').length;
         const cardOpen = expandedCardPid === p.projectId;
@@ -1543,7 +1774,9 @@
         html += `<div class="list-row">
           <div class="card-top">
             <div class="card-title" onclick="openDrawer('${p.projectId}','edit')">${p.name}</div>
-            <select class="pill-sel ${cls(p.status)}" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>
+            ${prof.canEditStructure
+              ? `<select class="pill-sel ${cls(p.status)}" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>`
+              : `<span class="pill ${cls(p.status)}">${p.status}</span>`}
           </div>
           <div class="card-meta">
             <span>${p.code} · ${p.region} · ${p.costType}</span>
@@ -1580,7 +1813,8 @@
 
       html += `<footer class="util-footer">
         <span>공사통합관리 v${APP_VERSION}</span><span>·</span>
-        <button onclick="switchNav('tools')">도구·설정</button><span>·</span>
+        <button onclick="openProfileModal()">소속 전환</button><span>·</span>
+        ${session.isTabAllowed('tools') ? `<button onclick="switchNav('tools')">도구·설정</button><span>·</span>` : ''}
         <button onclick="triggerInstall()">앱 설치</button>
       </footer>`;
       $('cardView').innerHTML = html;
@@ -1602,10 +1836,13 @@
     function renderSchedule() { gcalUI.render(); }
 
     function renderDocs() {
-      const sc = $('docScope').value;
+      const prof = session.profile;
+      const sc = prof.canSeeInternalDocs ? $('docScope').value : 'ALL';
       const sf = scopedFiles().filter((f) => sc === 'ALL' || f.scope === sc);
       $('axProj').classList.toggle('active', axis2D === 'project');
       $('axStage').classList.toggle('active', axis2D === 'stage');
+
+      const visibleStages = prof.canSeeApproval ? STAGES_2D : STAGES_2D.filter((s) => s !== '품의');
 
       let lt = `<button class="${key2D === 'ALL' ? 'active' : ''}" onclick="key2D='ALL';renderDocs()"><span>전체</span><span>${sf.length}</span></button>`;
       if (axis2D === 'project') {
@@ -1614,7 +1851,7 @@
           lt += `<button class="${key2D === 'P:' + p.projectId ? 'active' : ''}" onclick="key2D='P:${p.projectId}';renderDocs()"><span style="overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:5px;">${ico('folder')} ${p.name}</span><span>${c}</span></button>`;
         });
       } else {
-        STAGES_2D.forEach((s) => {
+        visibleStages.forEach((s) => {
           const c = sf.filter((f) => f.stage === s).length;
           lt += `<button class="${key2D === 'S:' + s ? 'active' : ''}" onclick="key2D='S:${s}';renderDocs()"><span style="display:inline-flex;align-items:center;gap:5px;">${ico('folder')} ${s}</span><span>${c}</span></button>`;
         });
@@ -1631,7 +1868,7 @@
           </div>
           <div class="card-meta">
             <span>${p ? p.name : f.pid} · ${f.stage} · ${f.date}</span>
-            ${role === 'ADMIN' ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
+            ${prof.canChangeScope ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
           </div>
           <div style="font-size:11px;color:var(--muted);">원본 1곳: /저장소/${f.pid}/${f.stage}</div>
         </div>`;
@@ -1639,20 +1876,29 @@
     }
 
     function renderLogs() {
-      const list = role === 'CONTRACTOR' ? logs.filter((l) => l.pid === 'P1') : logs;
-      $('logList').innerHTML = list.length ? list.map((l) => `
+      const list = session.profile.allowedProjectIds
+        ? logs.filter((l) => session.profile.allowedProjectIds.includes(l.pid))
+        : logs;
+      const sum = SGB.SecurityGate.summarizeLogs(list);
+      const strip = `<div class="kpi-strip">
+        <div class="kpi-box"><small>전체 기록</small><b>${sum.total}건</b></div>
+        <div class="kpi-box"><small>자동 통과</small><b style="color:var(--accent);">${sum.passed}건</b></div>
+        <div class="kpi-box"><small>자동 차단</small><b style="color:#fca5a5;">${sum.blocked}건</b></div>
+      </div>`;
+      $('logList').innerHTML = strip + (list.length ? list.map((l) => `
         <div class="list-row">
           <div class="card-top">
             <b style="font-size:13px;color:var(--text);">${l.dir} · ${l.item}</b>
             <span class="pill ${l.ok ? 'c-done' : 'c-err'}">${l.ok ? '통과' : '차단'}</span>
           </div>
           <div class="card-meta"><span>${l.pname} · ${l.at} · ${l.reason}</span></div>
-        </div>`).join('') : `<div style="text-align:center;padding:44px;color:var(--muted);">기록이 없습니다.</div>`;
+        </div>`).join('') : `<div style="text-align:center;padding:44px;color:var(--muted);">기록이 없습니다.</div>`);
     }
 
     function renderAll() {
       renderChrome();
-      if (activeNav === 'board') renderBoard();
+      if (activeNav === 'overview') renderOverview();
+      else if (activeNav === 'board') renderBoard();
       else if (activeNav === 'schedule') renderSchedule();
       else if (activeNav === 'docs') renderDocs();
       else if (activeNav === 'logs') renderLogs();
@@ -1661,18 +1907,21 @@
     // ==================== Direct Dropdown & Stage Expansion Actions ====================
     window.switchNav = switchNav;
     window.toggleCol = (k) => { if (collapsed.has(k)) collapsed.delete(k); else collapsed.add(k); renderBoard(); };
-    window.moveRow = (id, dir) => { if (dir === 'up') board.moveUp(id); else board.moveDown(id); persist(); renderBoard(); };
+    window.moveRow = (id, dir) => { if (!session.profile.canEditStructure) return; if (dir === 'up') board.moveUp(id); else board.moveDown(id); persist(); renderBoard(); };
 
     window.setStatusVal = (id, val) => {
+      if (!session.profile.canEditStructure) return;
       const p = board.get(id); if (!p) return;
       p.setStatus(val); persist(); renderAll(); if (drwPid === id) renderDrawer(); toast(`${p.name} → ${val}`);
     };
     window.setStageVal = (id, code, val) => {
+      if (role === 'AUDITOR') return;
       const p = board.get(id); if (!p) return;
       const ev = p.setStage(code, val); persist(); renderAll(); if (drwPid === id) renderDrawer();
       if (ev) toast(`${ev.fieldLabel} → ${ev.newValue}`);
     };
     window.setWorkVal = (id, kind, r, val) => {
+      if (role === 'AUDITOR') return;
       const p = board.get(id); if (!p) return;
       const cur = p.schedules[`${kind === '배관' ? 'pipe' : 'conn'}_${r}`];
       const sd = (cur && cur.startDate) || (val ? '2027-01-15' : '');
@@ -1709,25 +1958,44 @@
       renderDrawer();
     };
     window.uploadStageFile = (pid, code) => {
+      if (role === 'AUDITOR') return;
       const sLabel = (PB.STAGE_LABELS && PB.STAGE_LABELS[code]) || code;
-      const n = prompt(`[${sLabel}] 등록할 파일명 (예: 검토서_v1.pdf)`);
+      const n = prompt(`[${sLabel}] ${role === 'CONTRACTOR' ? '제출할' : '등록할'} 파일명 (예: 검토서_v1.pdf)`);
       if (!n || !n.trim()) return;
       const folder = STAGE_TO_FOLDER[code] || '서류';
-      const defaultScope = folder === '품의' ? 'INTERNAL' : 'SHARED';
+      const defaultScope = (role === 'ADMIN' && folder === '품의') ? 'INTERNAL' : 'SHARED';
+      const direction = role === 'CONTRACTOR' ? '사외→사내' : '사내→사외';
+      const p = board.get(pid);
+      const gate = SGB.SecurityGate.inspectTransfer({
+        filename: n.trim(),
+        scope: defaultScope,
+        direction,
+        pid,
+        pname: p ? p.name : pid,
+      });
+      logs.unshift(gate.logEntry);
+      if (!gate.ok) {
+        persist(); renderAll(); if (drwPid === pid) renderDrawer();
+        toast(`자동 차단: ${gate.reason}`);
+        return;
+      }
       files.unshift({
         id: 'F' + Date.now(), pid, stage: folder, stageCode: code,
         name: n.trim(), scope: defaultScope, by: role === 'CONTRACTOR' ? '협력사' : '담당부서',
         date: new Date().toISOString().slice(2, 10).replace(/-/g, '.'),
       });
-      persist(); renderAll(); if (drwPid === pid) renderDrawer(); toast(`"${n.trim()}" 등록 완료`);
+      persist(); renderAll(); if (drwPid === pid) renderDrawer();
+      toast(`"${n.trim()}" 보안 통로 통과 · 등록 완료`);
     };
     window.toggleFileScopeById = (fid) => {
+      if (!session.profile.canChangeScope) return;
       const f = files.find((x) => x.id === fid); if (!f) return;
       f.scope = f.scope === 'SHARED' ? 'INTERNAL' : 'SHARED';
       persist(); renderAll(); if (drwPid) renderDrawer();
       toast(`${f.name} → ${f.scope === 'SHARED' ? '사외공유 가능' : '사내용'}`);
     };
     window.editDate = (id, kind, r, part) => {
+      if (role === 'AUDITOR') return;
       const p = board.get(id); if (!p) return;
       const cur = p.schedules[`${kind === '배관' ? 'pipe' : 'conn'}_${r}`] || { startDate: '', endDate: '', workType: '' };
       const raw = prompt(`${kind} ${r}차 ${part === 'start' ? '시작일' : '종료일'} (예: 27.01.20)`, PB.shortDate(part === 'start' ? cur.startDate : cur.endDate));
@@ -1757,7 +2025,9 @@
 
     function renderDrawer() {
       const p = board.get(drwPid); if (!p) return;
-      $('drwMeta').textContent = `${p.code} · ${p.region} · ${p.costType}`;
+      const prof = session.profile;
+      const isReadOnly = role === 'AUDITOR';
+      $('drwMeta').textContent = `${p.code} · ${p.region} · ${p.costType}${isReadOnly ? ' · 읽기 전용' : ''}`;
       $('drwTitle').textContent = p.name;
       document.querySelectorAll('.dtab').forEach((b) => b.classList.toggle('active', b.dataset.t === drwTab));
 
@@ -1790,57 +2060,130 @@
         $('drwBody').innerHTML = `
           <div class="drw-sec" style="flex-direction:row;justify-content:space-between;align-items:center;">
             <b>진행상태</b>
-            <select class="pill-sel ${cls(p.status)}" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>
+            ${prof.canEditStructure
+              ? `<select class="pill-sel ${cls(p.status)}" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>`
+              : `<span class="pill ${cls(p.status)}">${p.status}</span>`}
           </div>
           <div class="drw-sec">
             <b>4. 공사 일정</b>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
               <span style="color:var(--muted);">배관 1차</span>
               <div style="display:flex;gap:5px;align-items:center;">
-                <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','배관',1,'start')">${PB.shortDate(p1.startDate)||'시작'}</button>
-                <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','배관',1,'end')">${PB.shortDate(p1.endDate)||'종료'}</button>
-                <select class="tag-sel ${cls(p1.workType)}" onchange="setWorkVal('${p.projectId}','배관',1,this.value)">${workOptionsHtml(p1.workType)}</select>
+                ${isReadOnly
+                  ? `<span class="tag">${PB.shortDate(p1.startDate) || '-'} ~ ${PB.shortDate(p1.endDate) || '-'} (${p1.workType || '-'})</span>`
+                  : `<button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','배관',1,'start')">${PB.shortDate(p1.startDate)||'시작'}</button>
+                     <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','배관',1,'end')">${PB.shortDate(p1.endDate)||'종료'}</button>
+                     <select class="tag-sel ${cls(p1.workType)}" onchange="setWorkVal('${p.projectId}','배관',1,this.value)">${workOptionsHtml(p1.workType)}</select>`}
               </div>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
               <span style="color:var(--muted);">연결 1차</span>
               <div style="display:flex;gap:5px;align-items:center;">
-                <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','연결',1,'start')">${PB.shortDate(c1.startDate)||'시작'}</button>
-                <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','연결',1,'end')">${PB.shortDate(c1.endDate)||'종료'}</button>
-                <select class="tag-sel ${cls(c1.workType)}" onchange="setWorkVal('${p.projectId}','연결',1,this.value)">${workOptionsHtml(c1.workType)}</select>
+                ${isReadOnly
+                  ? `<span class="tag">${PB.shortDate(c1.startDate) || '-'} ~ ${PB.shortDate(c1.endDate) || '-'} (${c1.workType || '-'})</span>`
+                  : `<button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','연결',1,'start')">${PB.shortDate(c1.startDate)||'시작'}</button>
+                     <button class="btn-glass" style="padding:4px 8px;" onclick="editDate('${p.projectId}','연결',1,'end')">${PB.shortDate(c1.endDate)||'종료'}</button>
+                     <select class="tag-sel ${cls(c1.workType)}" onchange="setWorkVal('${p.projectId}','연결',1,this.value)">${workOptionsHtml(c1.workType)}</select>`}
               </div>
             </div>
           </div>
-          ${role === 'ADMIN' ? makeTileGrp('1. 품의', APP_COLS) : ''}
+          ${prof.canSeeApproval ? makeTileGrp('1. 품의', APP_COLS) : ''}
           ${role !== 'TAPPING' ? makeTileGrp('2. 인허가', PER_COLS) : ''}
           ${makeTileGrp('3. 서류', DOC_COLS)}`;
       } else if (drwTab === 'memo') {
-        const ms = memos.filter((m) => m.pid === p.projectId && (role === 'ADMIN' || m.scope === 'SHARED'));
+        const ms = scopedMemos().filter((m) => m.pid === p.projectId);
         $('drwBody').innerHTML = `
           ${ms.map((m) => `<div class="drw-sec"><div style="display:flex;justify-content:space-between;"><b>${m.author}</b><span style="color:var(--muted);font-size:11px;">${m.at}</span></div><div style="line-height:1.5;">${m.text}</div></div>`).join('') || '<div class="drw-sec" style="color:var(--muted);">등록된 메모가 없습니다.</div>'}
-          <div class="drw-sec">
+          ${isReadOnly ? '' : `<div class="drw-sec">
             <textarea id="dMemo" rows="3" style="width:100%;padding:10px;" placeholder="일정 협의 메모 입력"></textarea>
             <button class="btn-glass is-active" style="width:100%;padding:9px;" onclick="addMemo('${p.projectId}')">메모 저장</button>
-          </div>`;
+          </div>`}`;
       } else if (drwTab === 'file') {
         const fs = scopedFiles().filter((f) => f.pid === p.projectId);
         $('drwBody').innerHTML = `
           ${fs.map((f) => `<div class="drw-sec"><div style="font-weight:700;display:flex;align-items:center;gap:6px;">${ico('file')} ${f.name}</div><div style="color:var(--muted);font-size:11.5px;">${f.stage} · ${f.date} · ${f.scope === 'SHARED' ? '공유' : '사내용'}</div></div>`).join('') || '<div class="drw-sec" style="color:var(--muted);">등록된 파일이 없습니다.</div>'}
-          <div class="drw-sec">
-            <button class="btn-glass is-active" style="width:100%;padding:9px;" onclick="quickUpload('${p.projectId}')">${ico('upload')} 파일 등록</button>
-          </div>`;
+          ${isReadOnly ? '' : `<div class="drw-sec">
+            <button class="btn-glass is-active" style="width:100%;padding:9px;" onclick="quickUpload('${p.projectId}')">${ico('upload')} ${role === 'CONTRACTOR' ? '서류 제출' : '파일 등록'}</button>
+          </div>`}`;
       } else {
         const ls = logs.filter((l) => l.pid === p.projectId);
         $('drwBody').innerHTML = ls.map((l) => `<div class="drw-sec"><div style="display:flex;justify-content:space-between;"><b>${l.dir}</b><span style="color:var(--muted);font-size:11px;">${l.at}</span></div><div>${l.item}</div><div style="color:var(--muted);font-size:11.5px;">${l.reason}</div></div>`).join('') || '<div class="drw-sec" style="color:var(--muted);">기록이 없습니다.</div>';
       }
     }
 
-    window.addMemo = (pid) => { const t = $('dMemo').value.trim(); if (!t) return; memos.unshift({ pid, scope: role === 'ADMIN' ? 'INTERNAL' : 'SHARED', author: role === 'CONTRACTOR' ? '협력사' : '담당부서', text: t, at: nowStr() }); persist(); renderAll(); renderDrawer(); toast('메모 저장됨'); };
-    window.quickUpload = (pid) => { const n = prompt('파일명 입력 (예: 시공사진.jpg)'); if (!n) return; files.unshift({ id: 'F' + Date.now(), pid, stage: '안전', stageCode: 'd_chk', name: n, scope: 'SHARED', by: '담당부서', date: new Date().toISOString().slice(2, 10).replace(/-/g, '.') }); persist(); renderAll(); renderDrawer(); toast('파일 등록됨'); };
-    window.quickUploadAny = () => { const p = scopedBoard().all()[0]; if (p) quickUpload(p.projectId); else toast('먼저 공사를 1건 이상 등록해 주세요.'); };
-    window.simLog = (ok, item, dir, reason) => { logs.unshift({ at: nowStr(), dir, pid: 'P1', pname: '샘플 A구역 본관 이설공사', item, ok, reason }); persist(); renderLogs(); toast(ok ? '허용 항목 자동 통과' : '위험 항목 자동 차단'); };
+    window.addMemo = (pid) => {
+      if (role === 'AUDITOR') return;
+      const t = $('dMemo').value.trim(); if (!t) return;
+      memos.unshift({ pid, scope: role === 'ADMIN' ? 'INTERNAL' : 'SHARED', author: role === 'CONTRACTOR' ? '협력사' : '담당부서', text: t, at: nowStr() });
+      persist(); renderAll(); renderDrawer(); toast('메모 저장됨');
+    };
+    window.quickUpload = (pid) => {
+      if (role === 'AUDITOR') return;
+      const n = prompt(`${role === 'CONTRACTOR' ? '제출할' : '등록할'} 파일명 입력 (예: 시공사진.jpg)`);
+      if (!n || !n.trim()) return;
+      const p = board.get(pid);
+      const direction = role === 'CONTRACTOR' ? '사외→사내' : '사내→사외';
+      const gate = SGB.SecurityGate.inspectTransfer({
+        filename: n.trim(),
+        scope: 'SHARED',
+        direction,
+        pid,
+        pname: p ? p.name : pid,
+      });
+      logs.unshift(gate.logEntry);
+      if (!gate.ok) {
+        persist(); renderAll(); if (drwPid === pid) renderDrawer();
+        toast(`자동 차단: ${gate.reason}`);
+        return;
+      }
+      files.unshift({
+        id: 'F' + Date.now(), pid, stage: '안전', stageCode: 'd_chk',
+        name: n.trim(), scope: 'SHARED', by: role === 'CONTRACTOR' ? '협력사' : '담당부서',
+        date: new Date().toISOString().slice(2, 10).replace(/-/g, '.'),
+      });
+      persist(); renderAll(); if (drwPid === pid) renderDrawer();
+      toast(`"${n.trim()}" 보안 통로 통과 · 등록됨`);
+    };
+    window.quickUploadAny = () => {
+      const p = scopedBoard().all()[0];
+      if (p) quickUpload(p.projectId);
+      else toast('먼저 공사를 1건 이상 등록해 주세요.');
+    };
+    window.runGateTest = (filename, scope, direction) => {
+      const gate = SGB.SecurityGate.inspectTransfer({
+        filename,
+        scope,
+        direction,
+        pid: 'P1',
+        pname: '샘플 A구역 본관 이설공사',
+      });
+      logs.unshift(gate.logEntry);
+      persist();
+      renderAll();
+      toast((gate.ok ? '자동 통과: ' : '자동 차단: ') + gate.reason);
+    };
 
     function dl(name, txt, mime) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: mime })); a.download = name; a.click(); }
+    window.exportOfficialHandover = () => {
+      const pkg = SGB.SecurityGate.buildOfficialHandoverCsv(board.all(), files);
+      if (pkg.projectCount === 0) {
+        toast("현재 '공사완료' 확정 공사가 없어 반입할 공식 자료가 없습니다.");
+        return;
+      }
+      dl('이설공사_공식완료자료_사내반입.csv', pkg.csv, 'text/csv;charset=utf-8');
+      logs.unshift({
+        at: nowStr(),
+        dir: '공식 반입',
+        pid: 'ALL',
+        pname: '사내 반입 패키지',
+        item: `공식 완료 ${pkg.projectCount}건 · 서류 ${pkg.fileCount}건 (.csv)`,
+        ok: true,
+        reason: '완료 확정본 단방향 사내 반입 추출',
+      });
+      persist();
+      renderAll();
+      toast(`공식 완료자료 ${pkg.projectCount}건(.csv) 추출 완료`);
+    };
     window.exportTapCsv = () => { dl('태핑파트_연결일정.csv', PB.ProjectExporter.toTappingCsv(scopedBoard().all(), $('qRegion').value), 'text/csv;charset=utf-8'); toast('태핑 CSV 내려받기 완료'); };
     window.exportFullCsv = () => { dl('공급시설_전체공정표.csv', PB.ProjectExporter.toFullCsv(scopedBoard().all()), 'text/csv;charset=utf-8'); toast('전체 CSV 내려받기 완료'); };
     window.exportIcs = () => { dl('이설공사_일정_아웃룩용.ics', PB.ProjectExporter.toOutlookIcs(scopedBoard().all(), $('qRegion').value), 'text/calendar;charset=utf-8'); toast('아웃룩(.ics) 내려받기 완료'); };
@@ -1872,6 +2215,7 @@
     };
 
     $('fabAdd').onclick = () => {
+      if (!session.profile.canEditStructure) return;
       const n = prompt('새 공사명 입력');
       if (!n || !n.trim()) return;
       const id = 'P' + (Date.now().toString().slice(-4));
@@ -1880,10 +2224,19 @@
     };
 
     // ==================== 이벤트 바인딩 ====================
-    document.querySelectorAll('.top-tab-btn, .mobile-dock-btn[data-nav]').forEach((b) => {
-      b.onclick = () => switchNav(b.dataset.nav);
-    });
-    $('dockMoreBtn').onclick = toggleMoreSheet;
+    $('btnProfileSwitch').onclick = window.openProfileModal;
+    $('btnCloseProfile').onclick = window.closeProfileModal;
+    $('profileModalBg').onclick = (e) => { if (e.target === $('profileModalBg')) window.closeProfileModal(); };
+    $('sheetProfileBtn').onclick = window.openProfileModal;
+
+    function handleLoginOnStartToggle(ev) {
+      session.setRequireLoginOnStart(ev.target.checked);
+      syncLoginStartCheckboxes();
+      toast(ev.target.checked ? '다음 실행 시 소속 선택 화면을 먼저 엽니다.' : '로그인 화면 생략 (테스트 바로 접속)');
+    }
+    $('chkLoginOnStartModal').onchange = handleLoginOnStartToggle;
+    $('chkLoginOnStartTools').onchange = handleLoginOnStartToggle;
+
     $('mobileDockBackdrop').onclick = closeMoreSheet;
     $('sheetToolsBtn').onclick = () => switchNav('tools');
     $('sheetOrientBtn').onclick = () => {
@@ -1891,10 +2244,8 @@
       const cycle = ['auto', 'portrait', 'landscape'];
       setOrientationLock(cycle[(cycle.indexOf(orientationLock) + 1) % cycle.length]);
     };
-    $('sheetExportBtn').onclick = () => { closeMoreSheet(); window.exportFullCsv(); };
     $('sheetInstallBtn').onclick = window.triggerInstall;
 
-    document.querySelectorAll('.role-btn').forEach((b) => { b.onclick = () => { role = b.dataset.role; closeDrawer(); renderAll(); toast(`권한 전환: ${b.textContent}`); }; });
     document.querySelectorAll('.view-btn').forEach((b) => { b.onclick = () => { userViewOverride = b.dataset.view; dockEngine.setCompact(false); renderAll(); }; });
     document.querySelectorAll('.grp').forEach((b) => { b.onclick = () => { grps[b.dataset.grp] = !grps[b.dataset.grp]; renderAll(); }; });
     document.querySelectorAll('.orient-opt').forEach((b) => { b.onclick = () => setOrientationLock(b.dataset.orient); });
@@ -1943,6 +2294,9 @@
       setOrientationLock(orientationLock, true);
     } else {
       renderAll();
+    }
+    if (session.requireLoginOnStart) {
+      openProfileModal();
     }
   </script>
 </body>
