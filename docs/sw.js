@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gas-relocation-app-v17';
+const CACHE_NAME = 'gas-relocation-app-v18';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './js/glass-dock-kit.js',
   './js/auth-session.js',
   './js/gate-block.js',
+  './js/change-tracker-block.js',
   './js/project-block.js',
   './js/tapping-block.js',
   './js/tapping-ui.js',

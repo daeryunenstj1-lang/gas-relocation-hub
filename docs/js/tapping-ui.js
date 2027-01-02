@@ -4,10 +4,10 @@
  * 설계 원칙:
  * - 단일 반투명 글래스 패널 내부 평탄화 구분선 레이아웃 (중첩 박스 0개)
  * - UI 컬러 이모티콘 0개 (window.GlassKit.ico Apple SF 단색 라인 SVG 전용)
- * - 현업 시트 2대 구조 100% 반영:
- *   1) 신청현황 요약 (월별·입력주체별 현황표 + 향후 14일 이내 예정 작업)
- *   2) 월별 일자 원장 (1일~말일 공휴일·복수작업 전개, PC 엑셀형 / 모바일 카드형, 25개 항목 편집 모달)
- * - 진행상태 변경 시 연동된 공정관리표(conn_1..5)와 스마트 캘린더에 즉시 양방향 반영
+ * - 구글 시트 모바일형 셀 선택 퀵 편집:
+ *   1) 표의 어느 칸이든 1탭 선택 -> 상단 1줄 퀵 편집 바에서 직관적으로 수정 (스와이프 중 오입력 0%)
+ *   2) 수정 즉시 저장되지 않고 🟡 미저장(Draft) 강조 -> [저장 (N건)] 버튼으로 확정 / [되돌리기]로 일괄 취소
+ *   3) 이전 확인 시점 이후 바뀐 셀은 🔵 업데이트됨(하늘색)으로 표시 + [업데이트 N건] 비교 팝업에서 확인 완료
  */
 (function (global) {
   'use strict';
@@ -33,18 +33,48 @@
     return list.map((v) => `<option value="${escHtml(v)}" ${v === cur ? 'selected' : ''}>${escHtml(v || '-')}</option>`).join('');
   }
 
+  function getFieldDefs(TB) {
+    return {
+      shortTitle: { label: '간단 공사명', type: 'text', ph: '좌측 고정 약칭' },
+      status: { label: '진행상태', type: 'select', options: TB.STATUSES },
+      permitStatus: { label: '위허신', type: 'select', options: TB.PERMIT_STATUSES },
+      startHour: { label: '요청시간', type: 'select', options: TB.HOURS },
+      endHour: { label: '종료시간', type: 'select', options: TB.HOURS },
+      applicantType: { label: '신청구분', type: 'select', options: TB.APPLICANT_TYPES },
+      workType: { label: '작업구분', type: 'select', options: TB.WORK_TYPES },
+      region: { label: '지역', type: 'text', ph: '예: 북부권역' },
+      title: { label: '전체 공사명(작업위치)', type: 'text', ph: '공사명 및 연결 차수' },
+      pressure: { label: '압력', type: 'select', options: TB.PRESSURES },
+      material: { label: '재질', type: 'select', options: TB.MATERIALS },
+      oldDiameter: { label: '기존관경', type: 'select', options: TB.DIAMETERS },
+      newDiameter: { label: '신설관경', type: 'select', options: TB.DIAMETERS },
+      connType: { label: '연결구분', type: 'select', options: TB.CONN_TYPES },
+      bypass: { label: '바이패스', type: 'select', options: TB.BYPASS_OPTS },
+      contractor: { label: '시공사', type: 'text', ph: '협력업체명' },
+      workCost: { label: '작업비용', type: 'text', ph: '예: 1,850,000' },
+      paymentStatus: { label: '수납확인', type: 'select', options: TB.PAYMENT_STATUSES },
+      paidDate: { label: '입금일', type: 'date' },
+      costType: { label: '비용구분', type: 'select', options: TB.COST_TYPES },
+      taxInvoice: { label: '세금계산서발급', type: 'select', options: TB.TAX_STATUSES },
+      note: { label: '비고', type: 'text', ph: '야간 작업·도로점용 등' },
+    };
+  }
+
   class TappingUI {
     constructor(mountEl, opts = {}) {
       this.mount = mountEl;
       this.getLedger = opts.getLedger;
       this.getBoard = opts.getBoard;
       this.getProjects = opts.getProjects;
+      this.getTracker = opts.getTracker || (() => null);
       this.getRole = opts.getRole || (() => 'ADMIN');
+      this.getRoleLabel = opts.getRoleLabel || (() => '담당자');
       this.getHoliday = opts.getHoliday || (() => null);
       this.isPortrait = opts.isPortrait || (() => window.innerWidth <= 680);
       this.onMutate = opts.onMutate || (() => {});
       this.onOpenProject = opts.onOpenProject || (() => {});
       this.onExportCsv = opts.onExportCsv || (() => {});
+      this.onOpenDiff = opts.onOpenDiff || (() => {});
       this.toast = opts.toast || (() => {});
 
       const now = new Date();
@@ -57,6 +87,7 @@
       this.onlyActiveDays = false;
       this.showSpecCols = true;
       this.showCostCols = false;
+      this.selectedCell = null; // { id, field }
       this.editingId = null;
       this.editingDefaultDate = '';
 
@@ -65,6 +96,28 @@
 
     ico(name) {
       return (global.GlassKit && global.GlassKit.ico) ? global.GlassKit.ico(name) : '';
+    }
+
+    _cellKey(id, field) {
+      return `tp:${id}:${field}`;
+    }
+
+    _effectiveVal(req, field) {
+      const tracker = this.getTracker();
+      const committed = field === 'shortTitle' ? req.shortTitle : (req[field] || '');
+      if (!tracker) return committed;
+      return tracker.getEffectiveValue(this._cellKey(req.id, field), committed);
+    }
+
+    _displayShort(req) {
+      const effShort = this._effectiveVal(req, 'shortTitle');
+      if (effShort && effShort.trim()) return effShort.trim();
+      const effTitle = this._effectiveVal(req, 'title');
+      if (effTitle !== req.title) {
+        const tmp = new global.TappingBlock.TappingRequest({ title: effTitle });
+        return tmp.displayShortTitle;
+      }
+      return req.displayShortTitle;
     }
 
     _syncStatusToProject(req) {
@@ -78,10 +131,74 @@
       const TB = global.TappingBlock;
       const nextWorkType = TB.projectWorkTypeFromStatus(req.status);
       if (sc.workType !== nextWorkType) {
+        const oldWt = sc.workType;
         try {
           proj.setSchedule('연결', req.connRound, sc.startDate, sc.endDate, nextWorkType);
+          const tracker = this.getTracker();
+          if (tracker) {
+            tracker.recordUpdate({
+              key: `prj:${proj.projectId}:sched:conn_${req.connRound}:workType`,
+              scope: 'prj',
+              rowId: proj.projectId,
+              rowLabel: proj.name,
+              field: `sched:conn_${req.connRound}:workType`,
+              fieldLabel: `연결 ${req.connRound}차 구분`,
+              oldVal: oldWt,
+              newVal: nextWorkType,
+              by: `${this.getRoleLabel()} 천공연동`,
+            });
+          }
         } catch (_) {}
       }
+    }
+
+    _stageCellEdit(id, field, newVal) {
+      const ledger = this.getLedger();
+      const tracker = this.getTracker();
+      const TB = global.TappingBlock;
+      const req = ledger && ledger.get(id);
+      if (!req || !tracker) return;
+      const defs = getFieldDefs(TB);
+      const def = defs[field] || { label: field };
+      const oldVal = req[field] || '';
+      tracker.stageEdit({
+        key: this._cellKey(id, field),
+        scope: 'tp',
+        rowId: id,
+        rowLabel: `${TB.formatMd(req.date)} ${req.displayShortTitle}`,
+        field,
+        fieldLabel: def.label,
+        oldVal,
+        newVal,
+      });
+      this.render();
+    }
+
+    _commitAllDrafts() {
+      const ledger = this.getLedger();
+      const tracker = this.getTracker();
+      if (!ledger || !tracker) return;
+      const drafts = tracker.drafts('tp');
+      if (!drafts.length) return;
+      const touchedIds = new Set();
+      drafts.forEach((d) => {
+        const req = ledger.update(d.rowId, { [d.field]: d.newVal });
+        if (req && d.field === 'status') touchedIds.add(req.id);
+      });
+      touchedIds.forEach((id) => this._syncStatusToProject(ledger.get(id)));
+      const committed = tracker.commitDrafts('tp', this.getRoleLabel());
+      this.onMutate();
+      this.render();
+      this.toast(`천공 시트 ${committed.length}건 저장 완료 (업데이트 표시 갱신)`);
+    }
+
+    _discardAllDrafts() {
+      const tracker = this.getTracker();
+      if (!tracker) return;
+      const cnt = tracker.discardDrafts('tp');
+      if (!cnt) return;
+      this.render();
+      this.toast(`미저장 수정 ${cnt}건을 원래대로 되돌렸습니다.`);
     }
 
     _bindDelegation() {
@@ -91,30 +208,52 @@
           this.render();
           return;
         }
+
+        const cellEl = e.target.closest('[data-tp-cell]');
+        if (cellEl) {
+          const [id, field] = cellEl.dataset.tpCell.split('|');
+          if (id && field) {
+            this.selectedCell = { id, field };
+            this.render();
+            const qInput = this.mount.querySelector('#tpQuickInput');
+            if (qInput && qInput.tagName === 'INPUT') {
+              qInput.focus();
+              if (qInput.type === 'text') qInput.select();
+            }
+          }
+          return;
+        }
+
         const btn = e.target.closest('[data-tp-act]');
         if (!btn) return;
         const act = btn.dataset.tpAct;
         const TB = global.TappingBlock;
         const ledger = this.getLedger();
+        const tracker = this.getTracker();
 
         if (act === 'subview') {
           this.subView = btn.dataset.val;
+          this.selectedCell = null;
           this.render({ resetScroll: true });
         } else if (act === 'viewmode') {
           this.viewMode = btn.dataset.val === 'card' ? 'card' : 'grid';
+          this.selectedCell = null;
           this.render({ resetScroll: true });
         } else if (act === 'prev-month') {
           this.month--;
           if (this.month < 1) { this.month = 12; this.year--; }
+          this.selectedCell = null;
           this.render({ resetScroll: true });
         } else if (act === 'next-month') {
           this.month++;
           if (this.month > 12) { this.month = 1; this.year++; }
+          this.selectedCell = null;
           this.render({ resetScroll: true });
         } else if (act === 'today-month') {
           const d = new Date();
           this.year = d.getFullYear();
           this.month = d.getMonth() + 1;
+          this.selectedCell = null;
           this.render({ resetScroll: true });
         } else if (act === 'jump-month') {
           const ym = btn.dataset.ym || '';
@@ -123,6 +262,7 @@
             this.year = Number(m[1]);
             this.month = Number(m[2]);
             this.subView = 'month';
+            this.selectedCell = null;
             this.render({ resetScroll: true });
           }
         } else if (act === 'toggle-active-days') {
@@ -136,12 +276,50 @@
           this.render();
         } else if (act === 'sync-projects') {
           const projects = this.getProjects ? this.getProjects() : [];
+          const prevIds = new Set(ledger.all().map((x) => x.id));
           const res = ledger.syncFromProjects(projects, '안전지원팀');
+          if (tracker && res.created > 0) {
+            ledger.all().forEach((it) => {
+              if (!prevIds.has(it.id)) {
+                tracker.recordUpdate({
+                  key: this._cellKey(it.id, 'status'),
+                  scope: 'tp',
+                  rowId: it.id,
+                  rowLabel: `${TB.formatMd(it.date)} ${it.displayShortTitle}`,
+                  field: 'status',
+                  fieldLabel: '신규 전개',
+                  oldVal: '(신규)',
+                  newVal: it.status,
+                  by: '공정표 자동전개',
+                });
+              }
+            });
+          }
           this.onMutate();
           this.render();
           this.toast(`공정표 연결 자동전개 완료 (신규 ${res.created}건 · 갱신 ${res.updated}건)`);
         } else if (act === 'export-csv') {
           this.onExportCsv(this.year, this.month);
+        } else if (act === 'quick-apply') {
+          const qInput = this.mount.querySelector('#tpQuickInput');
+          if (this.selectedCell && qInput) {
+            this._stageCellEdit(this.selectedCell.id, this.selectedCell.field, qInput.value.trim());
+          }
+        } else if (act === 'quick-close') {
+          this.selectedCell = null;
+          this.render();
+        } else if (act === 'commit-drafts') {
+          this._commitAllDrafts();
+        } else if (act === 'discard-drafts') {
+          this._discardAllDrafts();
+        } else if (act === 'open-diff') {
+          this.onOpenDiff('tp');
+        } else if (act === 'mark-seen') {
+          if (tracker) {
+            const cnt = tracker.markAllSeen('tp');
+            this.render();
+            this.toast(`천공 업데이트 표시 ${cnt}건을 확인 완료했습니다.`);
+          }
         } else if (act === 'open-new') {
           this.editingId = 'NEW';
           this.editingDefaultDate = btn.dataset.date || `${this.year}-${pad2(this.month)}-${pad2(Math.min(28, new Date().getDate()))}`;
@@ -158,6 +336,7 @@
           const id = btn.dataset.id;
           if (!id || !confirm('이 천공·차단 신청 건을 삭제할까요?')) return;
           ledger.remove(id);
+          if (this.selectedCell && this.selectedCell.id === id) this.selectedCell = null;
           this.editingId = null;
           this.onMutate();
           this.render();
@@ -167,10 +346,6 @@
           this.editingId = null;
           this.render();
           if (pid) this.onOpenProject(pid);
-        } else if (act === 'quick-add-preset' && TB) {
-          this.editingId = 'NEW';
-          this.editingDefaultDate = btn.dataset.date || `${this.year}-${pad2(this.month)}-01`;
-          this.render();
         }
       });
 
@@ -178,53 +353,35 @@
         const el = e.target.closest('[data-tp-chg]');
         if (!el) return;
         const kind = el.dataset.tpChg;
-        const ledger = this.getLedger();
 
         if (kind === 'filter-applicant') {
           this.filterApplicant = el.value;
+          this.selectedCell = null;
           this.render({ resetScroll: true });
         } else if (kind === 'filter-status') {
           this.filterStatus = el.value;
+          this.selectedCell = null;
           this.render({ resetScroll: true });
-        } else if (kind === 'inline-status') {
-          const req = ledger.update(el.dataset.id, { status: el.value });
-          if (req) {
-            this._syncStatusToProject(req);
-            this.onMutate();
-            if (this.subView === 'month' && this.filterStatus === 'ALL') {
-              const nextCls = statusCls(el.value);
-              const target = el.closest('td') || el;
-              target.classList.remove('c-done', 'c-prog', 'c-req', 'c-err');
-              if (nextCls) target.classList.add(nextCls);
-              if (target !== el) {
-                el.classList.remove('c-done', 'c-prog', 'c-req', 'c-err');
-              }
-            } else {
-              this.render();
-            }
-            this.toast(`진행상태 → ${el.value}${req.projectId ? ' (공정표·달력 연동)' : ''}`);
+        } else if (kind === 'quick-select') {
+          if (this.selectedCell) {
+            this._stageCellEdit(this.selectedCell.id, this.selectedCell.field, el.value);
           }
-        } else if (kind === 'inline-permit') {
-          const req = ledger.update(el.dataset.id, { permitStatus: el.value });
-          if (req) {
-            this.onMutate();
-            if (this.subView === 'month') {
-              const nextCls = statusCls(el.value);
-              const target = el.closest('td') || el;
-              target.classList.remove('c-done', 'c-prog', 'c-req', 'c-err');
-              if (nextCls) target.classList.add(nextCls);
-            } else {
-              this.render();
-            }
-            this.toast(`위허신 → ${el.value}`);
+        } else if (kind === 'card-status') {
+          this._stageCellEdit(el.dataset.id, 'status', el.value);
+        } else if (kind === 'card-permit') {
+          this._stageCellEdit(el.dataset.id, 'permitStatus', el.value);
+        }
+      });
+
+      this.mount.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target && e.target.id === 'tpQuickInput') {
+          e.preventDefault();
+          if (this.selectedCell) {
+            this._stageCellEdit(this.selectedCell.id, this.selectedCell.field, e.target.value.trim());
           }
-        } else if (kind === 'inline-hour') {
-          const field = el.dataset.field;
-          const req = ledger.update(el.dataset.id, { [field]: el.value });
-          if (req) {
-            this.onMutate();
-            this.toast(`시간 변경 → ${req.timeRange}`);
-          }
+        } else if (e.key === 'Escape' && this.selectedCell) {
+          this.selectedCell = null;
+          this.render();
         }
       });
     }
@@ -271,12 +428,48 @@
       };
 
       const ledger = this.getLedger();
+      const tracker = this.getTracker();
+      const TB = global.TappingBlock;
+      const defs = getFieldDefs(TB);
       let saved = null;
+
       if (this.editingId === 'NEW') {
         saved = ledger.add(patch);
-        this.toast('천공·차단 작업 신청이 등록되었습니다.');
+        if (tracker) {
+          tracker.recordUpdate({
+            key: this._cellKey(saved.id, 'status'),
+            scope: 'tp',
+            rowId: saved.id,
+            rowLabel: `${TB.formatMd(saved.date)} ${saved.displayShortTitle}`,
+            field: 'status',
+            fieldLabel: '신규 등록',
+            oldVal: '(신규)',
+            newVal: saved.status,
+            by: this.getRoleLabel(),
+          });
+        }
+        this.toast('천공·차단 작업 신청이 저장되었습니다.');
       } else {
+        const before = ledger.get(this.editingId);
+        const snap = before ? before.toJSON() : {};
         saved = ledger.update(this.editingId, patch);
+        if (saved && tracker) {
+          Object.keys(patch).forEach((k) => {
+            if (String(snap[k] || '') !== String(patch[k] || '')) {
+              tracker.recordUpdate({
+                key: this._cellKey(saved.id, k),
+                scope: 'tp',
+                rowId: saved.id,
+                rowLabel: `${TB.formatMd(saved.date)} ${saved.displayShortTitle}`,
+                field: k,
+                fieldLabel: (defs[k] && defs[k].label) || k,
+                oldVal: snap[k] || '',
+                newVal: patch[k] || '',
+                by: this.getRoleLabel(),
+              });
+            }
+          });
+        }
         this._syncStatusToProject(saved);
         this.toast('천공·차단 작업 내용이 저장되었습니다.');
       }
@@ -296,10 +489,88 @@
         if (!r.item) {
           return !this.onlyActiveDays && this.filterApplicant === 'ALL' && this.filterStatus === 'ALL';
         }
-        if (this.filterApplicant !== 'ALL' && r.item.applicantType !== this.filterApplicant) return false;
-        if (this.filterStatus !== 'ALL' && r.item.status !== this.filterStatus) return false;
+        const effApplicant = this._effectiveVal(r.item, 'applicantType');
+        const effStatus = this._effectiveVal(r.item, 'status');
+        if (this.filterApplicant !== 'ALL' && effApplicant !== this.filterApplicant) return false;
+        if (this.filterStatus !== 'ALL' && effStatus !== this.filterStatus) return false;
         return true;
       });
+    }
+
+    _renderChangeBar() {
+      const tracker = this.getTracker();
+      if (!tracker) return '';
+      const dCnt = tracker.draftCount('tp');
+      const uCnt = tracker.updateCount('tp');
+      return `
+        <div class="change-bar">
+          <div class="change-legend">
+            <span><i class="chg-dot draft"></i>내 수정(미저장)</span>
+            <span><i class="chg-dot updated"></i>업데이트됨</span>
+          </div>
+          <div style="flex:1;"></div>
+          ${uCnt > 0 ? `
+            <button type="button" class="btn-glass is-updated" style="padding:4px 9px;font-size:11px;" data-tp-act="open-diff">${this.ico('bolt')} 업데이트 ${uCnt}건</button>
+            <button type="button" class="btn-glass" style="padding:4px 8px;font-size:11px;" data-tp-act="mark-seen">확인완료</button>
+          ` : ''}
+          ${dCnt > 0 ? `
+            <button type="button" class="btn-glass" style="padding:4px 8px;font-size:11px;" data-tp-act="discard-drafts">${this.ico('rotateCcw')} 되돌리기</button>
+            <button type="button" class="btn-glass is-draft-save" style="padding:4px 11px;font-size:11.5px;" data-tp-act="commit-drafts">${this.ico('check')} 저장 (${dCnt}건)</button>
+          ` : `<span style="font-size:11px;color:var(--muted);">칸을 1탭해 수정 후 [저장]</span>`}
+        </div>
+      `;
+    }
+
+    _renderQuickEditBar(ledger) {
+      if (!this.selectedCell) return '';
+      const req = ledger.get(this.selectedCell.id);
+      if (!req) return '';
+      const TB = global.TappingBlock;
+      const tracker = this.getTracker();
+      const field = this.selectedCell.field;
+      const defs = getFieldDefs(TB);
+      const def = defs[field];
+      if (!def) return '';
+
+      const key = this._cellKey(req.id, field);
+      const curVal = this._effectiveVal(req, field);
+      const draft = tracker ? tracker.getDraft(key) : null;
+      const upd = tracker ? tracker.getUpdate(key) : null;
+
+      let hint = '';
+      if (draft) hint = `<span class="qbar-diff draft">미저장: ${escHtml(draft.oldVal || '(빈칸)')} → ${escHtml(draft.newVal || '(빈칸)')}</span>`;
+      else if (upd) hint = `<span class="qbar-diff updated">이전 대비: ${escHtml(upd.oldVal || '(빈칸)')} → ${escHtml(upd.newVal || '(빈칸)')}</span>`;
+
+      let ctrlHtml = '';
+      if (def.type === 'select') {
+        ctrlHtml = `<select id="tpQuickInput" class="inp" style="min-width:110px;padding:5px 8px;" data-tp-chg="quick-select">${optsHtml(def.options, curVal)}</select>`;
+      } else if (def.type === 'date') {
+        ctrlHtml = `
+          <input id="tpQuickInput" class="inp" type="date" value="${escHtml(curVal)}" style="min-width:130px;padding:4px 8px;" />
+          <button type="button" class="btn-glass is-active" style="padding:5px 9px;font-size:11.5px;" data-tp-act="quick-apply">적용</button>
+        `;
+      } else {
+        ctrlHtml = `
+          <input id="tpQuickInput" class="inp" type="text" value="${escHtml(curVal)}" placeholder="${escHtml(def.ph || '')}" style="flex:1;min-width:120px;padding:5px 8px;" />
+          <button type="button" class="btn-glass is-active" style="padding:5px 9px;font-size:11.5px;" data-tp-act="quick-apply">적용</button>
+        `;
+      }
+
+      return `
+        <div class="quick-edit-bar">
+          <div class="qbar-meta">
+            <span style="color:var(--accent);font-weight:700;">${TB.formatMd(req.date)}(${req.dow})</span>
+            <b style="color:var(--text);">${escHtml(this._displayShort(req))}</b>
+            <span class="tag" style="padding:1px 6px;font-size:10.5px;">${escHtml(def.label)}</span>
+            ${hint}
+          </div>
+          <div class="qbar-ctrl">
+            ${ctrlHtml}
+            <button type="button" class="btn-glass" style="padding:5px 8px;font-size:11px;" data-tp-act="open-edit" data-id="${escHtml(req.id)}" title="25개 항목 전체 편집">전체편집</button>
+            <button type="button" class="btn-glass" style="padding:5px 7px;" data-tp-act="quick-close" aria-label="닫기">${this.ico('x')}</button>
+          </div>
+        </div>
+      `;
     }
 
     _renderSummaryView(ledger) {
@@ -315,6 +586,7 @@
       const upcoming = ledger.upcoming14Days(todayYmd);
 
       return `
+        ${this._renderChangeBar()}
         <div class="scroll-body">
           <div class="kpi-grid-4">
             <div class="kpi-box"><small>전체 신청</small><b>${sum.total}건</b></div>
@@ -358,28 +630,31 @@
           </div>
 
           <div class="tools-sec-title">${this.ico('clock')} 2. 향후 14일 이내 천공·차단 예정 작업 (${upcoming.length}건)</div>
-          ${upcoming.length ? upcoming.map((it) => `
+          ${upcoming.length ? upcoming.map((it) => {
+            const st = this._effectiveVal(it, 'status');
+            const pm = this._effectiveVal(it, 'permitStatus');
+            return `
             <div class="list-row">
               <div class="card-top">
                 <div class="card-title" data-tp-act="open-edit" data-id="${escHtml(it.id)}" style="cursor:pointer;">
                   <span style="color:var(--accent);margin-right:6px;">${TB.formatMd(it.date)}(${it.dow})</span>${escHtml(it.title)}
                 </div>
-                <select class="pill-sel ${statusCls(it.status)}" data-tp-chg="inline-status" data-id="${escHtml(it.id)}">
-                  ${optsHtml(TB.STATUSES, it.status)}
+                <select class="pill-sel ${statusCls(st)}" data-tp-chg="card-status" data-id="${escHtml(it.id)}">
+                  ${optsHtml(TB.STATUSES, st)}
                 </select>
               </div>
               <div class="card-meta">
                 <span>${escHtml(it.timeRange)}${it.isNightWork ? ' (야간)' : ''} · ${escHtml(it.applicantType)} · ${escHtml(it.workType)}${it.region ? ' · ' + escHtml(it.region) : ''}</span>
                 <div style="display:flex;align-items:center;gap:6px;">
                   <span style="font-size:11px;color:var(--muted);">위허신</span>
-                  <select class="tag-sel ${statusCls(it.permitStatus)}" data-tp-chg="inline-permit" data-id="${escHtml(it.id)}">
-                    ${optsHtml(TB.PERMIT_STATUSES, it.permitStatus)}
+                  <select class="tag-sel ${statusCls(pm)}" data-tp-chg="card-permit" data-id="${escHtml(it.id)}">
+                    ${optsHtml(TB.PERMIT_STATUSES, pm)}
                   </select>
                   <button class="btn-glass" style="padding:3px 8px;font-size:11px;" data-tp-act="open-edit" data-id="${escHtml(it.id)}">상세</button>
                 </div>
               </div>
-            </div>
-          `).join('') : `<div class="list-row" style="color:var(--muted);font-size:12px;">향후 14일 이내 예정된 천공·차단 작업이 없습니다. 상단 [공정표 자동전개] 또는 [+ 신청 등록]을 눌러 추가해 보세요.</div>`}
+            </div>`;
+          }).join('') : `<div class="list-row" style="color:var(--muted);font-size:12px;">향후 14일 이내 예정된 천공·차단 작업이 없습니다. 상단 [공정표 자동전개] 또는 [+ 신청 등록]을 눌러 추가해 보세요.</div>`}
           ${global.renderAppFooterHtml ? `<footer class="app-footer">${global.renderAppFooterHtml()}</footer>` : ''}
         </div>
       `;
@@ -387,6 +662,7 @@
 
     _renderMonthView(ledger) {
       const TB = global.TappingBlock;
+      const tracker = this.getTracker();
       const rows = this._filteredMonthRows(ledger);
       const portrait = this.isPortrait();
       const monthCount = ledger.all().filter((x) => x.yearMonth === `${this.year}-${pad2(this.month)}`).length;
@@ -437,6 +713,8 @@
               </div>`;
           }
 
+          const st = this._effectiveVal(it, 'status');
+          const pm = this._effectiveVal(it, 'permitStatus');
           const specParts = [it.pressure, it.material, it.oldDiameter && it.newDiameter ? `${it.oldDiameter}→${it.newDiameter}` : (it.oldDiameter || it.newDiameter), it.connType, it.bypass ? `패스:${it.bypass}` : ''].filter(Boolean);
           return `
             <div class="list-row">
@@ -444,8 +722,8 @@
                 <div class="card-title" data-tp-act="open-edit" data-id="${escHtml(it.id)}" style="cursor:pointer;">
                   <span style="color:${isRed ? '#f87171' : 'var(--accent)'};font-size:12px;margin-right:6px;">${TB.formatMd(it.date)}(${it.dow})</span>${escHtml(it.title)}
                 </div>
-                <select class="pill-sel ${statusCls(it.status)}" data-tp-chg="inline-status" data-id="${escHtml(it.id)}">
-                  ${optsHtml(TB.STATUSES, it.status)}
+                <select class="pill-sel ${statusCls(st)}" data-tp-chg="card-status" data-id="${escHtml(it.id)}">
+                  ${optsHtml(TB.STATUSES, st)}
                 </select>
               </div>
               <div class="card-meta">
@@ -456,8 +734,8 @@
               <div class="card-foot">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span style="font-size:11px;color:var(--muted);">위허신</span>
-                  <select class="tag-sel ${statusCls(it.permitStatus)}" data-tp-chg="inline-permit" data-id="${escHtml(it.id)}">
-                    ${optsHtml(TB.PERMIT_STATUSES, it.permitStatus)}
+                  <select class="tag-sel ${statusCls(pm)}" data-tp-chg="card-permit" data-id="${escHtml(it.id)}">
+                    ${optsHtml(TB.PERMIT_STATUSES, pm)}
                   </select>
                   ${it.costType ? `<span class="tag">${escHtml(it.costType)}${it.workCost ? ' ' + escHtml(it.workCost) : ''}</span>` : ''}
                   ${it.paymentStatus ? `<span class="pill ${statusCls(it.paymentStatus)}" style="font-size:10.5px;">${escHtml(it.paymentStatus)}</span>` : ''}
@@ -467,10 +745,10 @@
             </div>`;
         }).join('');
 
-        return `${subBar}<div class="scroll-body">${cards || `<div style="text-align:center;padding:40px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</div>`}${global.renderAppFooterHtml ? `<footer class="app-footer">${global.renderAppFooterHtml()}</footer>` : ''}</div>`;
+        return `${subBar}${this._renderChangeBar()}<div class="scroll-body">${cards || `<div style="text-align:center;padding:40px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</div>`}${global.renderAppFooterHtml ? `<footer class="app-footer">${global.renderAppFooterHtml()}</footer>` : ''}</div>`;
       }
 
-      // 고밀도 스프레드시트 원장 (좌측 2열 동시 틀고정: 일자 + 간단 공사명 / 우측 가로 스와이프)
+      // 고밀도 스프레드시트 원장 (좌측 2열 동시 틀고정: 일자 + 간단 공사명 / 셀 1탭 퀵 편집)
       const col1W = portrait ? 56 : 76;
       const col2W = portrait ? 108 : 146;
       const colgroup = `
@@ -527,6 +805,18 @@
         </tr>
       `;
 
+      const tdCell = (it, field, opts = {}) => {
+        const key = this._cellKey(it.id, field);
+        const val = opts.displayText !== undefined ? opts.displayText : this._effectiveVal(it, field);
+        const isSel = this.selectedCell && this.selectedCell.id === it.id && this.selectedCell.field === field;
+        const chgCls = tracker ? tracker.cellClass(key) : '';
+        const stCls = opts.colorize ? statusCls(val) : '';
+        const extraCls = opts.extraCls || '';
+        const styleAttr = opts.style ? ` style="${opts.style}"` : '';
+        const titleTxt = opts.title || `${val || '(빈칸)'} · 1탭하여 수정`;
+        return `<td class="edit ${extraCls} ${stCls} ${chgCls} ${isSel ? 'cell-selected' : ''}" data-tp-cell="${escHtml(it.id)}|${escHtml(field)}"${styleAttr} title="${escHtml(titleTxt)}">${opts.prefixHtml || ''}${escHtml(val)}</td>`;
+      };
+
       const body = rows.map((r) => {
         const it = r.item;
         const isRed = r.dowIdx === 0 || Boolean(r.holiday);
@@ -549,46 +839,52 @@
             </tr>`;
         }
 
+        const effStart = this._effectiveVal(it, 'startHour');
+        const sh = parseInt(effStart, 10);
+        const isNight = !Number.isNaN(sh) && (sh >= 20 || sh <= 5);
+
         return `
           <tr>
-            <td class="sticky-1" style="color:${dayColor};font-weight:700;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}">${escHtml(dayText)}</td>
-            <td class="sticky-2" style="text-align:left;padding-left:6px;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="${escHtml(it.title)} (클릭하여 상세 편집)">
-              ${it.isNightWork ? `<span style="color:#fbbf24;font-weight:800;margin-right:3px;">야</span>` : ''}<span style="font-weight:700;color:var(--text);">${escHtml(it.displayShortTitle)}</span>
-            </td>
-            <td class="edit ${statusCls(it.status)}" style="padding:0;">
-              <select class="cell-sel" data-tp-chg="inline-status" data-id="${escHtml(it.id)}">${optsHtml(TB.STATUSES, it.status)}</select>
-            </td>
-            <td class="edit ${statusCls(it.permitStatus)}" style="padding:0;">
-              <select class="cell-sel" data-tp-chg="inline-permit" data-id="${escHtml(it.id)}">${optsHtml(TB.PERMIT_STATUSES, it.permitStatus)}</select>
-            </td>
-            <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="startHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.startHour)}</select></td>
-            <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="endHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.endHour)}</select></td>
-            <td>${escHtml(it.applicantType)}</td>
-            <td>${escHtml(it.workType)}</td>
-            <td>${escHtml(it.region)}</td>
-            <td style="text-align:left;padding-left:7px;cursor:pointer;color:var(--muted);" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="${escHtml(it.title)}">${escHtml(it.title)}</td>
+            <td class="sticky-1" style="color:${dayColor};font-weight:700;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="클릭하여 25개 전체 항목 편집">${escHtml(dayText)}</td>
+            ${tdCell(it, 'shortTitle', {
+              extraCls: 'sticky-2',
+              displayText: this._displayShort(it),
+              style: 'text-align:left;padding-left:6px;font-weight:700;color:var(--text);',
+              prefixHtml: isNight ? `<span style="color:#fbbf24;font-weight:800;margin-right:3px;">야</span>` : '',
+              title: `${it.title} · 1탭: 간단 공사명 수정`,
+            })}
+            ${tdCell(it, 'status', { colorize: true })}
+            ${tdCell(it, 'permitStatus', { colorize: true })}
+            ${tdCell(it, 'startHour')}
+            ${tdCell(it, 'endHour')}
+            ${tdCell(it, 'applicantType')}
+            ${tdCell(it, 'workType')}
+            ${tdCell(it, 'region')}
+            ${tdCell(it, 'title', { style: 'text-align:left;padding-left:7px;color:var(--muted);' })}
             ${this.showSpecCols ? `
-              <td>${escHtml(it.pressure)}</td>
-              <td>${escHtml(it.material)}</td>
-              <td>${escHtml(it.oldDiameter)}</td>
-              <td>${escHtml(it.newDiameter)}</td>
-              <td>${escHtml(it.connType)}</td>
-              <td>${escHtml(it.bypass)}</td>
-              <td>${escHtml(it.contractor)}</td>
+              ${tdCell(it, 'pressure')}
+              ${tdCell(it, 'material')}
+              ${tdCell(it, 'oldDiameter')}
+              ${tdCell(it, 'newDiameter')}
+              ${tdCell(it, 'connType')}
+              ${tdCell(it, 'bypass')}
+              ${tdCell(it, 'contractor')}
             ` : ''}
             ${this.showCostCols ? `
-              <td>${escHtml(it.workCost)}</td>
-              <td class="${statusCls(it.paymentStatus)}">${escHtml(it.paymentStatus)}</td>
-              <td>${escHtml(it.paidDate)}</td>
-              <td>${escHtml(it.costType)}</td>
-              <td class="${statusCls(it.taxInvoice)}">${escHtml(it.taxInvoice)}</td>
+              ${tdCell(it, 'workCost')}
+              ${tdCell(it, 'paymentStatus', { colorize: true })}
+              ${tdCell(it, 'paidDate')}
+              ${tdCell(it, 'costType')}
+              ${tdCell(it, 'taxInvoice', { colorize: true })}
             ` : ''}
-            <td style="text-align:left;padding-left:6px;color:var(--muted);cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}">${escHtml(it.note)}</td>
+            ${tdCell(it, 'note', { style: 'text-align:left;padding-left:6px;color:var(--muted);' })}
           </tr>`;
       }).join('');
 
       return `
         ${subBar}
+        ${this._renderChangeBar()}
+        ${this._renderQuickEditBar(ledger)}
         <div class="grid-wrap">
           <table class="sheet tp-sheet">
             ${colgroup}

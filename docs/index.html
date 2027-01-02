@@ -399,7 +399,82 @@
     html.mode-portrait table.sheet.tp-sheet .sticky-1 { width: 56px; min-width: 56px; max-width: 56px; }
     html.mode-portrait table.sheet.tp-sheet .sticky-2 { left: 56px; width: 108px; min-width: 108px; max-width: 108px; }
     .edit:hover { outline: 1.5px solid var(--accent); outline-offset: -1.5px; cursor: pointer; }
-    .stage-cell-active { outline: 2px solid var(--accent) !important; outline-offset: -2px; }
+    .stage-cell-active, .cell-selected {
+      outline: 2px solid var(--accent) !important;
+      outline-offset: -2px;
+      background: rgba(52, 211, 153, 0.16) !important;
+    }
+
+    /* 2단계 변경 추적 셀 강조: 🟡 내 수정(미저장) vs 🔵 이전 대비 업데이트됨 */
+    .cell-draft {
+      box-shadow: inset 0 0 0 1.5px rgba(251, 191, 36, 0.92) !important;
+      position: relative;
+    }
+    .cell-draft::after {
+      content: ""; position: absolute; top: 2px; right: 2px;
+      width: 6px; height: 6px; border-radius: 999px;
+      background: #fbbf24; box-shadow: 0 0 6px rgba(251, 191, 36, 0.9);
+      pointer-events: none;
+    }
+    .cell-updated {
+      box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.92) !important;
+      position: relative;
+    }
+    .cell-updated::after {
+      content: ""; position: absolute; top: 2px; right: 2px;
+      width: 6px; height: 6px; border-radius: 999px;
+      background: #38bdf8; box-shadow: 0 0 6px rgba(56, 189, 248, 0.9);
+      pointer-events: none;
+    }
+    table.sheet .sticky-2.cell-draft {
+      box-shadow: inset 0 0 0 1.5px rgba(251, 191, 36, 0.92), 2px 0 0 0 rgba(255, 255, 255, 0.16) !important;
+    }
+    table.sheet .sticky-2.cell-updated {
+      box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.92), 2px 0 0 0 rgba(255, 255, 255, 0.16) !important;
+    }
+
+    /* 변경 상태 바 & 1줄 퀵 편집 바 (평탄화 구분선, 중첩 박스 0개) */
+    .change-bar {
+      flex-shrink: 0;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 5px 12px;
+      border-bottom: 1px solid var(--glass-divider);
+      background: rgba(10, 15, 28, 0.34);
+      font-size: 11px;
+    }
+    .change-legend {
+      display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px;
+    }
+    .change-legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .chg-dot {
+      display: inline-block; width: 7px; height: 7px; border-radius: 999px;
+    }
+    .chg-dot.draft { background: #fbbf24; box-shadow: 0 0 6px rgba(251, 191, 36, 0.8); }
+    .chg-dot.updated { background: #38bdf8; box-shadow: 0 0 6px rgba(56, 189, 248, 0.8); }
+    .btn-glass.is-draft-save {
+      background: rgba(251, 191, 36, 0.22); border-color: rgba(251, 191, 36, 0.72);
+      color: #fde68a; font-weight: 800;
+    }
+    .btn-glass.is-updated {
+      background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.58);
+      color: #7dd3fc; font-weight: 700;
+    }
+    .quick-edit-bar {
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 6px 12px;
+      border-bottom: 1px solid rgba(52, 211, 153, 0.34);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .qbar-meta {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; min-width: 0;
+    }
+    .qbar-ctrl {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .qbar-diff { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; }
+    .qbar-diff.draft { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
+    .qbar-diff.updated { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
 
     /* 상태 컬러 (에메랄드 주 강조 + 최소 상태색) */
     .c-done { background: rgba(16, 185, 129, 0.22) !important; color: #6ee7b7 !important; font-weight: 700; }
@@ -854,7 +929,7 @@
         <div class="hd-left">
           <div class="hd-logo" id="hdLogo"></div>
           <div id="hdTitle" class="hd-title">공사통합관리</div>
-          <span class="ver-pill">v1.3.4</span>
+          <span class="ver-pill">v1.4.0</span>
         </div>
 
         <!-- PC (>= 960px) 역할별 1줄 상단 탭바 (동적 렌더링) -->
@@ -901,6 +976,9 @@
                 <button class="chip on grp" data-grp="conn">연결</button>
               </div>
             </div>
+
+            <div id="boardChangeBar"></div>
+            <div id="boardQuickBar"></div>
 
             <div id="gridView" class="grid-wrap">
               <table class="sheet">
@@ -1099,22 +1177,42 @@
       </div>
     </div>
 
+    <!-- 이전 대비 업데이트 비교 모달 -->
+    <div id="diffModalBg" class="profile-modal-bg hidden">
+      <div class="profile-modal" style="max-width:520px;max-height:82vh;display:flex;flex-direction:column;" role="dialog" aria-label="업데이트 변경 내역">
+        <div class="profile-hd">
+          <div>
+            <div style="font-size:15px;font-weight:800;color:var(--text);">이전 대비 업데이트 내역</div>
+            <div id="diffModalSub" style="font-size:11.5px;color:var(--muted);margin-top:2px;">마지막 확인 이후 바뀐 셀(하늘색 표시) 목록입니다.</div>
+          </div>
+          <button type="button" id="btnCloseDiff" class="btn-glass" style="min-width:36px;min-height:36px;justify-content:center;padding:6px;"></button>
+        </div>
+        <div id="diffModalBody" class="profile-body" style="overflow-y:auto;"></div>
+        <div class="profile-ft">
+          <span style="font-size:11px;color:var(--muted);">확인 완료를 누르면 하늘색 표시가 해제됩니다.</span>
+          <button type="button" id="btnMarkDiffSeen" class="btn-glass is-active" style="padding:5px 11px;font-size:11.5px;"></button>
+        </div>
+      </div>
+    </div>
+
     <div id="toast" class="toast hidden"></div>
   </div><!-- /#appStage -->
 
   <script src="./js/glass-dock-kit.js"></script>
   <script src="./js/auth-session.js"></script>
   <script src="./js/gate-block.js"></script>
+  <script src="./js/change-tracker-block.js"></script>
   <script src="./js/project-block.js"></script>
   <script src="./js/tapping-block.js"></script>
   <script src="./js/tapping-ui.js"></script>
   <script src="./js/calendar-block.js"></script>
   <script src="./js/calendar-ui.js"></script>
   <script>
-    const APP_VERSION = '1.3.4';
+    const APP_VERSION = '1.4.0';
     const GK = window.GlassKit;
     const ASB = window.AuthSessionBlock;
     const SGB = window.SecurityGateBlock;
+    const CTB = window.ChangeTrackerBlock;
     const PB = window.ProjectBlock;
     const TB = window.TappingBlock;
     const CB = window.CalendarBlock;
@@ -1129,12 +1227,15 @@
     $('fabAdd').innerHTML = ico('plus');
     $('btnCloseDrw').innerHTML = `${ico('x')} 닫기`;
     $('btnCloseProfile').innerHTML = ico('x');
+    $('btnCloseDiff').innerHTML = ico('x');
+    $('btnMarkDiffSeen').innerHTML = `${ico('check')} 모두 확인 완료`;
     $('btnInstallApp').innerHTML = `${ico('smartphone')} 설치`;
 
     const session = new ASB.AuthSession();
     const repo = new PB.LocalProjectRepository();
     const tapRepo = new TB.LocalTappingRepository();
     const calService = new CB.CalendarService();
+    const changeTracker = new CTB.ChangeTracker();
     const loaded = repo.load() || PB.createSampleData();
 
     let board = loaded.board;
@@ -1142,6 +1243,9 @@
     let memos = loaded.memos;
     let logs = loaded.logs;
     let tappingLedger = tapRepo.load() || TB.createSampleTappingData(board.all());
+    changeTracker.seedInitialDemoUpdates(board.all(), tappingLedger.all());
+    let selectedBoardCell = null; // { pid, kind: 'status'|'stage'|'sched', code?, sKind?, round?, part? }
+    let currentDiffScope = 'ALL';
 
     let role = session.roleId;
     let activeNav = session.profile.defaultTab;
@@ -1721,6 +1825,243 @@
       `;
     }
 
+    // ==================== 이전 대비 업데이트 비교 모달 & 공정표 2단계 변경 추적 ====================
+    window.openDiffModal = function openDiffModal(scope = 'ALL') {
+      currentDiffScope = scope;
+      const list = scope === 'ALL' ? changeTracker.updates() : changeTracker.updates(scope);
+      const scopeLabel = scope === 'tp' ? '천공 · 차단 원장' : scope === 'prj' ? '이설공사 공정표' : '전체';
+      $('diffModalSub').textContent = `${scopeLabel} · 마지막 확인 이후 바뀐 셀 ${list.length}건 (하늘색 표시)`;
+      $('diffModalBody').innerHTML = list.length ? list.map((u) => `
+        <div class="list-row" style="padding:10px 4px;">
+          <div class="card-top">
+            <b style="font-size:12.5px;color:var(--text);">${u.rowLabel}</b>
+            <span class="tag" style="font-size:10.5px;">${u.fieldLabel}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;">
+            <span style="color:var(--muted);text-decoration:line-through;">${u.oldVal || '(빈칸)'}</span>
+            <span style="color:var(--info);font-weight:700;">→</span>
+            <span style="color:#7dd3fc;font-weight:700;">${u.newVal || '(빈칸)'}</span>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);">${u.by} · ${u.at}</div>
+        </div>
+      `).join('') : `<div style="text-align:center;padding:30px 12px;color:var(--muted);font-size:12.5px;">확인하지 않은 업데이트가 없습니다.</div>`;
+      $('diffModalBg').classList.remove('hidden');
+    };
+    window.closeDiffModal = function closeDiffModal() {
+      $('diffModalBg').classList.add('hidden');
+    };
+    window.markBoardSeen = function markBoardSeen() {
+      const cnt = changeTracker.markAllSeen('prj');
+      renderBoard();
+      toast(`공정표 업데이트 표시 ${cnt}건을 확인 완료했습니다.`);
+    };
+
+    function boardCellKey(pid, kind, extra) {
+      if (kind === 'status') return `prj:${pid}:status`;
+      if (kind === 'stage') return `prj:${pid}:stage:${extra}`;
+      return `prj:${pid}:sched:${extra}`;
+    }
+
+    function boardEffectiveVal(p, kind, extra) {
+      const key = boardCellKey(p.projectId, kind, extra);
+      let committed = '';
+      if (kind === 'status') committed = p.status || '';
+      else if (kind === 'stage') committed = (p.stages[extra] && p.stages[extra].status) || '';
+      else if (kind === 'sched') {
+        const [fKey, part] = extra.split(':');
+        const sc = p.schedules[fKey];
+        committed = sc ? (sc[part] || '') : '';
+      }
+      return changeTracker.getEffectiveValue(key, committed);
+    }
+
+    function renderBoardChangeBar() {
+      const dCnt = changeTracker.draftCount('prj');
+      const uCnt = changeTracker.updateCount('prj');
+      $('boardChangeBar').innerHTML = `
+        <div class="change-bar">
+          <div class="change-legend">
+            <span><i class="chg-dot draft"></i>내 수정(미저장)</span>
+            <span><i class="chg-dot updated"></i>업데이트됨</span>
+          </div>
+          <div style="flex:1;"></div>
+          ${uCnt > 0 ? `
+            <button type="button" class="btn-glass is-updated" style="padding:4px 9px;font-size:11px;" onclick="openDiffModal('prj')">${ico('bolt')} 업데이트 ${uCnt}건</button>
+            <button type="button" class="btn-glass" style="padding:4px 8px;font-size:11px;" onclick="markBoardSeen()">확인완료</button>
+          ` : ''}
+          ${dCnt > 0 ? `
+            <button type="button" class="btn-glass" style="padding:4px 8px;font-size:11px;" onclick="discardBoardDrafts()">${ico('rotateCcw')} 되돌리기</button>
+            <button type="button" class="btn-glass is-draft-save" style="padding:4px 11px;font-size:11.5px;" onclick="commitBoardDrafts()">${ico('check')} 저장 (${dCnt}건)</button>
+          ` : `<span style="font-size:11px;color:var(--muted);">칸을 1탭해 수정 후 [저장]</span>`}
+        </div>
+      `;
+    }
+
+    function renderBoardQuickBar() {
+      if (!selectedBoardCell) { $('boardQuickBar').innerHTML = ''; return; }
+      const p = board.get(selectedBoardCell.pid);
+      if (!p) { $('boardQuickBar').innerHTML = ''; return; }
+
+      const { kind, code, sKind, round, part } = selectedBoardCell;
+      let extra = '';
+      let fieldLabel = '';
+      let ctrlHtml = '';
+      let fileBtnHtml = '';
+
+      if (kind === 'status') {
+        extra = '';
+        fieldLabel = '진행상태';
+        const cur = boardEffectiveVal(p, 'status', '');
+        ctrlHtml = session.profile.canEditStructure
+          ? `<select class="inp" style="min-width:110px;padding:5px 8px;" onchange="stageBoardQuickEdit(this.value)">${statusOptionsHtml(cur)}</select>`
+          : `<span class="pill ${cls(cur)}">${cur}</span>`;
+      } else if (kind === 'stage') {
+        extra = code;
+        fieldLabel = (PB.STAGE_LABELS && PB.STAGE_LABELS[code]) || code;
+        const cur = boardEffectiveVal(p, 'stage', code);
+        const fCnt = filesForStage(p.projectId, code).length;
+        ctrlHtml = role === 'AUDITOR'
+          ? `<span class="pill ${cls(cur)}">${cur || '-'}</span>`
+          : `<select class="inp" style="min-width:100px;padding:5px 8px;" onchange="stageBoardQuickEdit(this.value)">${stageOptionsHtml(cur)}</select>`;
+        fileBtnHtml = `<button type="button" class="btn-glass" style="padding:5px 8px;font-size:11px;" onclick="toggleBoardStage('${p.projectId}','${code}')">${ico('paperclip')} 파일 (${fCnt})</button>`;
+      } else if (kind === 'sched') {
+        const fKey = `${sKind === '배관' ? 'pipe' : 'conn'}_${round}`;
+        extra = `${fKey}:${part}`;
+        const partLbl = part === 'startDate' ? '시작일' : part === 'endDate' ? '종료일' : '구분';
+        fieldLabel = `${sKind} ${round}차 ${partLbl}`;
+        const cur = boardEffectiveVal(p, 'sched', extra);
+        if (role === 'AUDITOR') {
+          ctrlHtml = `<span class="tag">${cur || '-'}</span>`;
+        } else if (part === 'workType') {
+          ctrlHtml = `<select class="inp" style="min-width:110px;padding:5px 8px;" onchange="stageBoardQuickEdit(this.value)">${workOptionsHtml(cur)}</select>`;
+        } else {
+          ctrlHtml = `
+            <input id="boardQuickDate" class="inp" type="date" value="${cur}" style="min-width:130px;padding:4px 8px;" onchange="stageBoardQuickEdit(this.value)" />
+            <button type="button" class="btn-glass" style="padding:5px 8px;font-size:11px;" onclick="stageBoardQuickEdit('')">비우기</button>
+          `;
+        }
+      }
+
+      const key = boardCellKey(p.projectId, kind, extra);
+      const draft = changeTracker.getDraft(key);
+      const upd = changeTracker.getUpdate(key);
+      let hint = '';
+      if (draft) hint = `<span class="qbar-diff draft">미저장: ${draft.oldVal || '(빈칸)'} → ${draft.newVal || '(빈칸)'}</span>`;
+      else if (upd) hint = `<span class="qbar-diff updated">이전 대비: ${upd.oldVal || '(빈칸)'} → ${upd.newVal || '(빈칸)'}</span>`;
+
+      $('boardQuickBar').innerHTML = `
+        <div class="quick-edit-bar">
+          <div class="qbar-meta">
+            <b style="color:var(--text);">${p.name}</b>
+            <span class="tag" style="padding:1px 6px;font-size:10.5px;">${fieldLabel}</span>
+            ${hint}
+          </div>
+          <div class="qbar-ctrl">
+            ${ctrlHtml}
+            ${fileBtnHtml}
+            <button type="button" class="btn-glass" style="padding:5px 8px;font-size:11px;" onclick="openDrawer('${p.projectId}','edit')">상세</button>
+            <button type="button" class="btn-glass" style="padding:5px 7px;" onclick="closeBoardQuickBar()" aria-label="닫기">${ico('x')}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.selectBoardCell = (pid, kind, a, b, c) => {
+      if (kind === 'status') selectedBoardCell = { pid, kind: 'status' };
+      else if (kind === 'stage') selectedBoardCell = { pid, kind: 'stage', code: a };
+      else if (kind === 'sched') selectedBoardCell = { pid, kind: 'sched', sKind: a, round: Number(b), part: c };
+      renderBoard();
+    };
+    window.closeBoardQuickBar = () => {
+      selectedBoardCell = null;
+      renderBoard();
+    };
+    window.stageBoardQuickEdit = (newVal) => {
+      if (!selectedBoardCell) return;
+      const p = board.get(selectedBoardCell.pid);
+      if (!p) return;
+      const { kind, code, sKind, round, part } = selectedBoardCell;
+      let extra = '', fieldLabel = '', oldVal = '';
+      if (kind === 'status') {
+        if (!session.profile.canEditStructure) return;
+        fieldLabel = '진행상태';
+        oldVal = p.status || '';
+      } else if (kind === 'stage') {
+        if (role === 'AUDITOR') return;
+        extra = code;
+        fieldLabel = (PB.STAGE_LABELS && PB.STAGE_LABELS[code]) || code;
+        oldVal = (p.stages[code] && p.stages[code].status) || '';
+      } else if (kind === 'sched') {
+        if (role === 'AUDITOR') return;
+        const fKey = `${sKind === '배관' ? 'pipe' : 'conn'}_${round}`;
+        extra = `${fKey}:${part}`;
+        const partLbl = part === 'startDate' ? '시작일' : part === 'endDate' ? '종료일' : '구분';
+        fieldLabel = `${sKind} ${round}차 ${partLbl}`;
+        const sc = p.schedules[fKey];
+        oldVal = sc ? (sc[part] || '') : '';
+      }
+      changeTracker.stageEdit({
+        key: boardCellKey(p.projectId, kind, extra),
+        scope: 'prj',
+        rowId: p.projectId,
+        rowLabel: p.name,
+        field: kind === 'status' ? 'status' : `${kind}:${extra}`,
+        fieldLabel,
+        oldVal,
+        newVal,
+      });
+      renderBoard();
+    };
+
+    window.commitBoardDrafts = () => {
+      const drafts = changeTracker.drafts('prj');
+      if (!drafts.length) return;
+      // 프로젝트별 일정 수정은 3요소(startDate/endDate/workType)를 묶어 한 번에 적용
+      const schedGroups = new Map();
+      drafts.forEach((d) => {
+        const p = board.get(d.rowId);
+        if (!p) return;
+        if (d.field === 'status') {
+          p.setStatus(d.newVal);
+        } else if (d.field.startsWith('stage:')) {
+          p.setStage(d.field.slice(6), d.newVal);
+        } else if (d.field.startsWith('sched:')) {
+          const [, fKey, part] = d.field.split(':');
+          const gk = `${d.rowId}|${fKey}`;
+          if (!schedGroups.has(gk)) {
+            const cur = p.schedules[fKey] || { startDate: '', endDate: '', workType: '' };
+            schedGroups.set(gk, { pid: d.rowId, fKey, startDate: cur.startDate || '', endDate: cur.endDate || '', workType: cur.workType || '' });
+          }
+          schedGroups.get(gk)[part] = d.newVal;
+        }
+      });
+      schedGroups.forEach((g) => {
+        const p = board.get(g.pid);
+        if (!p) return;
+        const isPipe = g.fKey.startsWith('pipe_');
+        const round = Number(g.fKey.split('_')[1]);
+        const sd = g.startDate || g.endDate || (g.workType ? '2027-01-15' : '');
+        const ed = g.endDate || g.startDate || (g.workType ? '2027-01-16' : '');
+        try {
+          p.setSchedule(isPipe ? '배관' : '연결', round, sd, ed, g.workType);
+        } catch (err) {
+          toast('일정 오류: ' + err.message);
+        }
+      });
+      const committed = changeTracker.commitDrafts('prj', session.profile.label);
+      persist();
+      renderAll();
+      if (drwPid) renderDrawer();
+      toast(`공정표 ${committed.length}건 저장 완료 (업데이트 표시 갱신)`);
+    };
+
+    window.discardBoardDrafts = () => {
+      const cnt = changeTracker.discardDrafts('prj');
+      if (!cnt) return;
+      renderBoard();
+      toast(`미저장 수정 ${cnt}건을 원래대로 되돌렸습니다.`);
+    };
+
     function renderBoard() {
       const gv = $('gridView');
       const cv = $('cardView');
@@ -1728,6 +2069,7 @@
       const prevGLeft = gv ? gv.scrollLeft : 0;
       const prevCTop = cv ? cv.scrollTop : 0;
 
+      renderBoardChangeBar();
       const sub = scopedBoard();
       const list = sub.all();
       const mode = currentViewMode();
@@ -1735,6 +2077,7 @@
       cv.classList.toggle('hidden', mode !== 'card');
 
       if (mode === 'grid') {
+        renderBoardQuickBar();
         renderGrid(list);
         if (prevGTop || prevGLeft) {
           gv.scrollTop = prevGTop;
@@ -1742,6 +2085,7 @@
           requestAnimationFrame(() => { gv.scrollTop = prevGTop; gv.scrollLeft = prevGLeft; });
         }
       } else {
+        $('boardQuickBar').innerHTML = '';
         renderCards(sub, list);
         if (prevCTop) {
           cv.scrollTop = prevCTop;
@@ -1788,19 +2132,31 @@
         const fCnt = scopedFiles().filter((f) => f.pid === p.projectId).length;
 
         const cell = (code) => {
-          const st = p.stages[code] ? p.stages[code].status : '';
+          const st = boardEffectiveVal(p, 'stage', code);
           const sfCnt = filesForStage(p.projectId, code).length;
           const isOpen = expandedBoardStage && expandedBoardStage.pid === p.projectId && expandedBoardStage.code === code;
+          const isSel = selectedBoardCell && selectedBoardCell.pid === p.projectId && selectedBoardCell.kind === 'stage' && selectedBoardCell.code === code;
+          const chgCls = changeTracker.cellClass(boardCellKey(p.projectId, 'stage', code));
           const label = st ? (sfCnt > 0 ? `${st}(${sfCnt})` : st) : (sfCnt > 0 ? `(${sfCnt})` : '');
-          return `<td class="edit ${cls(st)} ${isOpen ? 'stage-cell-active' : ''}" onclick="toggleBoardStage('${p.projectId}','${code}')" title="클릭: 파일 펼침 및 상태 변경">${label}</td>`;
+          return `<td class="edit ${cls(st)} ${chgCls} ${isOpen || isSel ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','stage','${code}')" title="1탭: 상태 선택 수정 · 파일 열기">${label}</td>`;
         };
         const sched = (kind, r) => {
-          const s = p.schedules[`${kind === '배관' ? 'pipe' : 'conn'}_${r}`];
-          const wt = s ? s.workType : '';
-          return `<td class="edit" ondblclick="editDate('${p.projectId}','${kind}',${r},'start')">${s ? PB.shortDate(s.startDate) : ''}</td>` +
-                 `<td class="edit" ondblclick="editDate('${p.projectId}','${kind}',${r},'end')">${s ? PB.shortDate(s.endDate) : ''}</td>` +
-                 `<td class="edit ${cls(wt)}" style="padding:0;"><select class="cell-sel" onchange="setWorkVal('${p.projectId}','${kind}',${r},this.value)">${workOptionsHtml(wt)}</select></td>`;
+          const fKey = `${kind === '배관' ? 'pipe' : 'conn'}_${r}`;
+          const sd = boardEffectiveVal(p, 'sched', `${fKey}:startDate`);
+          const ed = boardEffectiveVal(p, 'sched', `${fKey}:endDate`);
+          const wt = boardEffectiveVal(p, 'sched', `${fKey}:workType`);
+          const isSelS = selectedBoardCell && selectedBoardCell.pid === p.projectId && selectedBoardCell.kind === 'sched' && selectedBoardCell.sKind === kind && selectedBoardCell.round === r;
+          const cS = changeTracker.cellClass(boardCellKey(p.projectId, 'sched', `${fKey}:startDate`));
+          const cE = changeTracker.cellClass(boardCellKey(p.projectId, 'sched', `${fKey}:endDate`));
+          const cW = changeTracker.cellClass(boardCellKey(p.projectId, 'sched', `${fKey}:workType`));
+          return `<td class="edit ${cS} ${isSelS && selectedBoardCell.part === 'startDate' ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','sched','${kind}',${r},'startDate')" title="1탭: 시작일 수정">${PB.shortDate(sd)}</td>` +
+                 `<td class="edit ${cE} ${isSelS && selectedBoardCell.part === 'endDate' ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','sched','${kind}',${r},'endDate')" title="1탭: 종료일 수정">${PB.shortDate(ed)}</td>` +
+                 `<td class="edit ${cls(wt)} ${cW} ${isSelS && selectedBoardCell.part === 'workType' ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','sched','${kind}',${r},'workType')" title="1탭: 구분 수정">${wt}</td>`;
         };
+
+        const effStatus = boardEffectiveVal(p, 'status', '');
+        const stSel = selectedBoardCell && selectedBoardCell.pid === p.projectId && selectedBoardCell.kind === 'status';
+        const stChg = changeTracker.cellClass(boardCellKey(p.projectId, 'status', ''));
 
         html += `<tr>
           <td class="sticky-1" title="${p.name}">
@@ -1813,10 +2169,8 @@
               </span>
             </div>
           </td>
-          <td class="sticky-2 edit ${cls(p.status)}" style="padding:0;">
-            ${prof.canEditStructure
-              ? `<select class="cell-sel" onchange="setStatusVal('${p.projectId}',this.value)">${statusOptionsHtml(p.status)}</select>`
-              : `<span style="font-weight:700;font-size:11.5px;">${p.status}</span>`}
+          <td class="sticky-2 edit ${cls(effStatus)} ${stChg} ${stSel ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','status')" title="1탭: 진행상태 수정">
+            <span style="font-weight:700;font-size:11px;">${effStatus}</span>
           </td>
           ${showApp ? APP_COLS.map(([c]) => cell(c)).join('') : ''}
           ${showPer ? PER_COLS.map(([c]) => cell(c)).join('') : ''}
@@ -1917,12 +2271,15 @@
       getLedger: () => tappingLedger,
       getBoard: () => board,
       getProjects: () => board.all(),
+      getTracker: () => changeTracker,
       getRole: () => role,
+      getRoleLabel: () => session.profile.label,
       getHoliday: (ymd) => CB.getHoliday(ymd),
       isPortrait: () => isEffectivePortrait(),
       onMutate: () => { persist(); renderBoard(); },
       onOpenProject: (pid) => { openDrawer(pid, 'edit'); },
       onExportCsv: (y, m) => window.exportTappingMonthCsv(y, m),
+      onOpenDiff: (scope) => window.openDiffModal(scope),
       toast,
     });
 
@@ -2314,6 +2671,8 @@
       memos = [];
       logs = [];
       calService.clearCustom();
+      changeTracker.clearAll(true);
+      selectedBoardCell = null;
       expandedBoardStage = null;
       expandedCardPid = null;
       persist();
@@ -2326,10 +2685,13 @@
       repo.reset();
       tapRepo.reset();
       calService.resetCustom();
+      changeTracker.reset();
       const fresh = PB.createSampleData();
       board = fresh.board; files = fresh.files; memos = fresh.memos; logs = fresh.logs;
       tappingLedger = TB.createSampleTappingData(board.all());
+      changeTracker.seedInitialDemoUpdates(board.all(), tappingLedger.all());
       board.all().forEach(bindEvents);
+      selectedBoardCell = null;
       expandedBoardStage = null;
       expandedCardPid = null;
       renderAll(); toast('샘플 초기화 완료');
@@ -2349,6 +2711,15 @@
     $('btnCloseProfile').onclick = window.closeProfileModal;
     $('profileModalBg').onclick = (e) => { if (e.target === $('profileModalBg')) window.closeProfileModal(); };
     $('sheetProfileBtn').onclick = window.openProfileModal;
+
+    $('btnCloseDiff').onclick = window.closeDiffModal;
+    $('diffModalBg').onclick = (e) => { if (e.target === $('diffModalBg')) window.closeDiffModal(); };
+    $('btnMarkDiffSeen').onclick = () => {
+      const cnt = changeTracker.markAllSeen(currentDiffScope === 'ALL' ? null : currentDiffScope);
+      window.closeDiffModal();
+      renderAll();
+      toast(`업데이트 표시 ${cnt}건을 모두 확인 완료했습니다.`);
+    };
 
     function handleLoginOnStartToggle(ev) {
       session.setRequireLoginOnStart(ev.target.checked);
