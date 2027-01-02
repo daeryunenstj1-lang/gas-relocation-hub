@@ -380,6 +380,7 @@
               </div>
             </div>
           `).join('') : `<div class="list-row" style="color:var(--muted);font-size:12px;">향후 14일 이내 예정된 천공·차단 작업이 없습니다. 상단 [공정표 자동전개] 또는 [+ 신청 등록]을 눌러 추가해 보세요.</div>`}
+          ${global.renderAppFooterHtml ? `<footer class="app-footer">${global.renderAppFooterHtml()}</footer>` : ''}
         </div>
       `;
     }
@@ -466,7 +467,7 @@
             </div>`;
         }).join('');
 
-        return `${subBar}<div class="scroll-body">${cards || `<div style="text-align:center;padding:40px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</div>`}</div>`;
+        return `${subBar}<div class="scroll-body">${cards || `<div style="text-align:center;padding:40px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</div>`}${global.renderAppFooterHtml ? `<footer class="app-footer">${global.renderAppFooterHtml()}</footer>` : ''}</div>`;
       }
 
       // 고밀도 스프레드시트 원장 (좌측 2열 동시 틀고정: 일자 + 간단 공사명 / 우측 가로 스와이프)
@@ -594,6 +595,7 @@
             <thead>${head}</thead>
             <tbody>${body || `<tr><td colspan="22" style="padding:36px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</td></tr>`}</tbody>
           </table>
+          ${global.renderAppFooterHtml ? `<footer class="app-footer">${global.renderAppFooterHtml()}</footer>` : ''}
         </div>
       `;
     }

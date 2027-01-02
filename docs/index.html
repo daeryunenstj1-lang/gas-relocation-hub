@@ -584,19 +584,33 @@
     .set-row:hover { color: var(--accent); }
     .set-row small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-top: 2px; }
 
-    /* Apple 미니멀 점(·) 구분 유틸리티 푸터 */
-    .util-footer {
+    /* Apple 미니멀 점(·) 구분 유틸리티 푸터 + 홈페이지형 기본정보 푸터 */
+    .util-footer, .app-footer {
       margin-top: var(--sp-24);
-      padding: var(--sp-16) 0 var(--sp-8);
+      padding: var(--sp-16) var(--sp-16) var(--sp-16);
       border-top: 1px solid var(--glass-divider);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.5;
+    }
+    .grid-wrap .app-footer {
+      position: sticky; left: 0; width: 100%; margin-top: var(--sp-16);
+    }
+    .app-footer-row {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
-      gap: 6px; font-size: 11.5px; color: var(--muted);
+      gap: 5px 8px;
     }
-    .util-footer button {
+    .app-footer-brand { font-weight: 700; color: var(--text); font-size: 12px; }
+    .app-footer-ver {
+      display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px;
+      background: var(--accent-soft); border: 1px solid var(--accent-border);
+      color: var(--accent); font-weight: 700; font-size: 10.5px;
+    }
+    .app-footer-meta { font-size: 10.5px; color: rgba(203, 213, 225, 0.62); }
+    .util-footer button, .app-footer button {
       border: none; background: transparent; padding: 2px 4px; color: var(--muted);
-      font-size: 11.5px; font-weight: 500; cursor: pointer;
+      font-size: 11px; font-weight: 600; cursor: pointer;
     }
-    .util-footer button:hover { color: var(--accent); }
+    .util-footer button:hover, .app-footer button:hover { color: var(--accent); }
 
     /* ==================== 모바일 하단 반투명 플로팅 알약 탭바 + 전체 2×2 시트 ==================== */
     .mobile-dock-root, .mobile-dock-backdrop, .mobile-dock-sheet { display: none; }
@@ -751,11 +765,9 @@
     }
 
     /* ==================== Lock-Aware Responsive Overrides ==================== */
-    html.mode-portrait { --col1-w: 118px; --col2-w: 60px; --row-h: 30px; }
-    html.mode-portrait .sticky-2 { position: static !important; box-shadow: none !important; }
-    html.mode-portrait table.sheet thead .sticky-2 { position: sticky !important; left: auto !important; z-index: 20 !important; }
+    html.mode-portrait { --col1-w: 124px; --col2-w: 54px; --row-h: 27px; }
     html.mode-portrait .mini-btns .move-btn { display: none; }
-    html.mode-portrait .ver-pill { display: none; }
+    html.mode-portrait .ver-pill { font-size: 9.5px; padding: 1px 6px; }
     html.mode-portrait .drawer {
       top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 84%;
       border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.16);
@@ -842,7 +854,7 @@
         <div class="hd-left">
           <div class="hd-logo" id="hdLogo"></div>
           <div id="hdTitle" class="hd-title">공사통합관리</div>
-          <span class="ver-pill">v1.3.3</span>
+          <span class="ver-pill">v1.3.4</span>
         </div>
 
         <!-- PC (>= 960px) 역할별 1줄 상단 탭바 (동적 렌더링) -->
@@ -895,6 +907,7 @@
                 <thead id="sHead"></thead>
                 <tbody id="sBody"></tbody>
               </table>
+              <footer id="gridFooter" class="app-footer"></footer>
             </div>
 
             <div id="cardView" class="scroll-body hidden"></div>
@@ -1007,13 +1020,7 @@
                 공개 GitHub 시연용 버전은 100% 가상 샘플만 포함하며, 입력·수정한 데이터는 현재 기기 브라우저에만 저장됩니다.
               </div>
 
-              <footer class="util-footer">
-                <span>공사통합관리 v1.3.3</span><span>·</span>
-                <button onclick="openProfileModal()">소속 전환</button><span>·</span>
-                <button onclick="startBlankLedger()">빈 장부</button><span>·</span>
-                <button onclick="resetDemo()">샘플 초기화</button><span>·</span>
-                <button onclick="triggerInstall()">앱 설치</button>
-              </footer>
+              <footer id="toolsFooter" class="app-footer"></footer>
             </div>
           </section>
         </div>
@@ -1104,7 +1111,7 @@
   <script src="./js/calendar-block.js"></script>
   <script src="./js/calendar-ui.js"></script>
   <script>
-    const APP_VERSION = '1.3.3';
+    const APP_VERSION = '1.3.4';
     const GK = window.GlassKit;
     const ASB = window.AuthSessionBlock;
     const SGB = window.SecurityGateBlock;
@@ -1508,6 +1515,34 @@
       toast(`소속 전환: ${session.profile.fullName}`);
     };
 
+    window.renderAppFooterHtml = function renderAppFooterHtml() {
+      const prof = session.profile;
+      const canTools = session.isTabAllowed('tools');
+      return `
+        <div class="app-footer-row">
+          <span class="app-footer-brand">공사통합관리</span>
+          <span class="app-footer-ver">v${APP_VERSION}</span>
+          <span>도시가스 이설·천공 통합관리 플랫폼</span>
+          <span>·</span>
+          <span>접속: ${prof.fullName}</span>
+        </div>
+        <div class="app-footer-row app-footer-meta">
+          <span>저장방식: 기기 로컬(오프라인 PWA)</span>
+          <span>·</span>
+          <span>보안정책: 사외 자동 통로 · 완료자료 단방향 반입</span>
+          <span>·</span>
+          <span>© 2027 Gas Relocation Hub</span>
+        </div>
+        <div class="app-footer-row">
+          <button onclick="openProfileModal()">소속 전환</button><span>·</span>
+          ${canTools ? `<button onclick="switchNav('tools')">도구·설정</button><span>·</span>` : ''}
+          ${role !== 'CONTRACTOR' ? `<button onclick="exportOfficialHandover()">공식 완료자료 반입</button><span>·</span>` : ''}
+          <button onclick="startBlankLedger()">빈 장부</button><span>·</span>
+          <button onclick="triggerInstall()">앱 설치</button>
+        </div>
+      `;
+    };
+
     function renderChrome() {
       applyLayoutClasses();
       const prof = session.profile;
@@ -1517,6 +1552,9 @@
       $('btnProfileSwitch').innerHTML = `${ico(prof.icon)} ${prof.label} ${ico('chevronDown')}`;
       if ($('toolsProfileSub')) $('toolsProfileSub').textContent = `현재: ${prof.fullName} (${prof.org})`;
       if ($('sheetProfileSub')) $('sheetProfileSub').textContent = `현재: ${prof.label}`;
+      const footerHtml = window.renderAppFooterHtml();
+      if ($('gridFooter')) $('gridFooter').innerHTML = footerHtml;
+      if ($('toolsFooter')) $('toolsFooter').innerHTML = footerHtml;
       syncLoginStartCheckboxes();
 
       // 전체 시트 타일 권한 반영 (extraTabs에 포함된 경우만 표시)
@@ -1679,11 +1717,7 @@
           </div>`;
         }).join('') : `<div class="list-row" style="color:var(--muted);font-size:12px;">등록된 공사가 없습니다.</div>`}
 
-        <footer class="util-footer">
-          <span>공사통합관리 v${APP_VERSION}</span><span>·</span>
-          <button onclick="openProfileModal()">소속 전환</button><span>·</span>
-          <button onclick="switchNav('tools')">도구·설정</button>
-        </footer>
+        <footer class="app-footer">${window.renderAppFooterHtml()}</footer>
       `;
     }
 
@@ -1875,12 +1909,7 @@
         </div>`;
       });
 
-      html += `<footer class="util-footer">
-        <span>공사통합관리 v${APP_VERSION}</span><span>·</span>
-        <button onclick="openProfileModal()">소속 전환</button><span>·</span>
-        ${session.isTabAllowed('tools') ? `<button onclick="switchNav('tools')">도구·설정</button><span>·</span>` : ''}
-        <button onclick="triggerInstall()">앱 설치</button>
-      </footer>`;
+      html += `<footer class="app-footer">${window.renderAppFooterHtml()}</footer>`;
       $('cardView').innerHTML = html;
     }
 
@@ -1938,7 +1967,7 @@
       $('docTree').innerHTML = lt;
 
       const out = key2D === 'ALL' ? sf : key2D.startsWith('P:') ? sf.filter((f) => f.pid === key2D.slice(2)) : sf.filter((f) => f.stage === key2D.slice(2));
-      $('docList').innerHTML = out.length ? out.map((f) => {
+      $('docList').innerHTML = (out.length ? out.map((f) => {
         const p = board.get(f.pid);
         return `<div class="list-row">
           <div class="card-top">
@@ -1951,7 +1980,8 @@
           </div>
           <div style="font-size:11px;color:var(--muted);">원본 1곳: /저장소/${f.pid}/${f.stage}</div>
         </div>`;
-      }).join('') : `<div style="text-align:center;padding:44px;color:var(--muted);">표시할 파일이 없습니다.</div>`;
+      }).join('') : `<div style="text-align:center;padding:44px;color:var(--muted);">표시할 파일이 없습니다.</div>`)
+        + `<footer class="app-footer">${window.renderAppFooterHtml()}</footer>`;
     }
 
     function renderLogs() {
@@ -1971,7 +2001,8 @@
             <span class="pill ${l.ok ? 'c-done' : 'c-err'}">${l.ok ? '통과' : '차단'}</span>
           </div>
           <div class="card-meta"><span>${l.pname} · ${l.at} · ${l.reason}</span></div>
-        </div>`).join('') : `<div style="text-align:center;padding:44px;color:var(--muted);">기록이 없습니다.</div>`);
+        </div>`).join('') : `<div style="text-align:center;padding:44px;color:var(--muted);">기록이 없습니다.</div>`)
+        + `<footer class="app-footer">${window.renderAppFooterHtml()}</footer>`;
     }
 
     function renderAll() {
