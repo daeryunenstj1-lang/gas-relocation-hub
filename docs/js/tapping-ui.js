@@ -99,23 +99,23 @@
 
         if (act === 'subview') {
           this.subView = btn.dataset.val;
-          this.render();
+          this.render({ resetScroll: true });
         } else if (act === 'viewmode') {
           this.viewMode = btn.dataset.val === 'card' ? 'card' : 'grid';
-          this.render();
+          this.render({ resetScroll: true });
         } else if (act === 'prev-month') {
           this.month--;
           if (this.month < 1) { this.month = 12; this.year--; }
-          this.render();
+          this.render({ resetScroll: true });
         } else if (act === 'next-month') {
           this.month++;
           if (this.month > 12) { this.month = 1; this.year++; }
-          this.render();
+          this.render({ resetScroll: true });
         } else if (act === 'today-month') {
           const d = new Date();
           this.year = d.getFullYear();
           this.month = d.getMonth() + 1;
-          this.render();
+          this.render({ resetScroll: true });
         } else if (act === 'jump-month') {
           const ym = btn.dataset.ym || '';
           const m = ym.match(/^(\d{4})-(\d{2})$/);
@@ -123,7 +123,7 @@
             this.year = Number(m[1]);
             this.month = Number(m[2]);
             this.subView = 'month';
-            this.render();
+            this.render({ resetScroll: true });
           }
         } else if (act === 'toggle-active-days') {
           this.onlyActiveDays = !this.onlyActiveDays;
@@ -182,23 +182,40 @@
 
         if (kind === 'filter-applicant') {
           this.filterApplicant = el.value;
-          this.render();
+          this.render({ resetScroll: true });
         } else if (kind === 'filter-status') {
           this.filterStatus = el.value;
-          this.render();
+          this.render({ resetScroll: true });
         } else if (kind === 'inline-status') {
           const req = ledger.update(el.dataset.id, { status: el.value });
           if (req) {
             this._syncStatusToProject(req);
             this.onMutate();
-            this.render();
+            if (this.subView === 'month' && this.filterStatus === 'ALL') {
+              const nextCls = statusCls(el.value);
+              const target = el.closest('td') || el;
+              target.classList.remove('c-done', 'c-prog', 'c-req', 'c-err');
+              if (nextCls) target.classList.add(nextCls);
+              if (target !== el) {
+                el.classList.remove('c-done', 'c-prog', 'c-req', 'c-err');
+              }
+            } else {
+              this.render();
+            }
             this.toast(`진행상태 → ${el.value}${req.projectId ? ' (공정표·달력 연동)' : ''}`);
           }
         } else if (kind === 'inline-permit') {
           const req = ledger.update(el.dataset.id, { permitStatus: el.value });
           if (req) {
             this.onMutate();
-            this.render();
+            if (this.subView === 'month') {
+              const nextCls = statusCls(el.value);
+              const target = el.closest('td') || el;
+              target.classList.remove('c-done', 'c-prog', 'c-req', 'c-err');
+              if (nextCls) target.classList.add(nextCls);
+            } else {
+              this.render();
+            }
             this.toast(`위허신 → ${el.value}`);
           }
         } else if (kind === 'inline-hour') {
@@ -206,7 +223,7 @@
           const req = ledger.update(el.dataset.id, { [field]: el.value });
           if (req) {
             this.onMutate();
-            this.render();
+            this.toast(`시간 변경 → ${req.timeRange}`);
           }
         }
       });
@@ -451,22 +468,21 @@
         return `${subBar}<div class="scroll-body">${cards || `<div style="text-align:center;padding:40px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</div>`}</div>`;
       }
 
-      // 고밀도 스프레드시트 원장 (세로·가로·PC 공통, 좌측 일자 틀고정 + 좌우 스와이프)
+      // 고밀도 스프레드시트 원장 (좌측 2열 동시 틀고정: 일자 + 공사명 핵심 / 우측 가로 스와이프)
       const head = `
         <tr>
           <th class="sticky-1">일자</th>
-          ${portrait ? '' : '<th style="width:32px;">요일</th>'}
-          <th style="width:54px;">요청</th>
-          <th style="width:54px;">종료</th>
-          <th style="min-width:${portrait ? '168px' : '215px'};text-align:left;padding-left:8px;">공사명(작업위치)</th>
-          <th style="width:70px;">진행상태</th>
-          <th style="width:64px;">위허신</th>
+          <th class="sticky-2">공사명(작업위치)</th>
+          <th style="width:68px;">진행상태</th>
+          <th style="width:62px;">위허신</th>
+          <th style="width:52px;">요청</th>
+          <th style="width:52px;">종료</th>
           <th style="width:72px;">신청구분</th>
-          <th style="width:58px;">작업</th>
+          <th style="width:56px;">작업</th>
           <th style="width:64px;">지역</th>
           ${this.showSpecCols ? `
-            <th style="width:50px;">압력</th>
-            <th style="width:50px;">재질</th>
+            <th style="width:48px;">압력</th>
+            <th style="width:48px;">재질</th>
             <th style="width:56px;">기존관경</th>
             <th style="width:56px;">신설관경</th>
             <th style="width:64px;">연결구분</th>
@@ -489,19 +505,19 @@
         const isRed = r.dowIdx === 0 || Boolean(r.holiday);
         const isSat = r.dowIdx === 6 && !r.holiday;
         const dayColor = isRed ? '#f87171' : isSat ? '#60a5fa' : 'var(--text)';
-        const dayText = portrait
-          ? (r.isFirstOfDay ? `${TB.formatMd(r.date)}(${r.dow})` : '')
-          : r.dayLabel;
-        const colCount = (portrait ? 10 : 11) + (this.showSpecCols ? 7 : 0) + (this.showCostCols ? 5 : 0);
+        const dayText = r.isFirstOfDay
+          ? (portrait ? `${TB.formatMd(r.date)}(${r.dow})` : `${r.dayLabel}(${r.dow})`)
+          : '';
+        const colCount = 10 + (this.showSpecCols ? 7 : 0) + (this.showCostCols ? 5 : 0);
 
         if (!it) {
           return `
             <tr style="${r.holiday ? 'background:rgba(248,113,113,0.07);' : ''}">
               <td class="sticky-1" style="color:${dayColor};font-weight:700;">${escHtml(dayText)}</td>
-              ${portrait ? '' : `<td style="color:${dayColor};">${r.dow}</td>`}
-              <td colspan="${colCount - (portrait ? 2 : 3)}" style="text-align:left;padding-left:8px;color:${r.holiday ? '#fca5a5' : 'var(--muted)'};font-size:11px;cursor:pointer;" data-tp-act="open-new" data-date="${escHtml(r.date)}" title="클릭하여 이 날짜에 신청 등록">
+              <td class="sticky-2" style="text-align:left;padding-left:6px;color:${r.holiday ? '#fca5a5' : 'var(--muted)'};font-size:11px;cursor:pointer;" data-tp-act="open-new" data-date="${escHtml(r.date)}" title="클릭하여 이 날짜에 신청 등록">
                 ${r.holiday ? `[휴일] ${escHtml(r.holiday)}` : ''}
               </td>
+              <td colspan="${colCount - 3}" style="cursor:pointer;" data-tp-act="open-new" data-date="${escHtml(r.date)}"></td>
               <td>
                 <button class="btn-glass" style="padding:1px 6px;font-size:10px;color:var(--muted);" data-tp-act="open-new" data-date="${escHtml(r.date)}">${this.ico('plus')} 신청</button>
               </td>
@@ -511,12 +527,8 @@
         return `
           <tr>
             <td class="sticky-1" style="color:${dayColor};font-weight:700;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}">${escHtml(dayText)}</td>
-            ${portrait ? '' : `<td style="color:${dayColor};">${r.dow}</td>`}
-            <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="startHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.startHour)}</select></td>
-            <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="endHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.endHour)}</select></td>
-            <td style="text-align:left;padding-left:7px;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="클릭하여 25개 항목 편집">
-              <span style="font-weight:700;color:var(--text);">${escHtml(it.title)}</span>
-              ${it.isNightWork ? `<span class="tag" style="margin-left:4px;padding:1px 5px;font-size:10px;color:#fbbf24;">야간</span>` : ''}
+            <td class="sticky-2" style="text-align:left;padding-left:6px;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="${escHtml(it.title)} (클릭하여 상세 편집)">
+              ${it.isNightWork ? `<span style="color:#fbbf24;font-weight:800;margin-right:3px;">야</span>` : ''}<span style="font-weight:700;color:var(--text);">${escHtml(it.title)}</span>
             </td>
             <td class="edit ${statusCls(it.status)}" style="padding:0;">
               <select class="cell-sel" data-tp-chg="inline-status" data-id="${escHtml(it.id)}">${optsHtml(TB.STATUSES, it.status)}</select>
@@ -524,6 +536,8 @@
             <td class="edit ${statusCls(it.permitStatus)}" style="padding:0;">
               <select class="cell-sel" data-tp-chg="inline-permit" data-id="${escHtml(it.id)}">${optsHtml(TB.PERMIT_STATUSES, it.permitStatus)}</select>
             </td>
+            <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="startHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.startHour)}</select></td>
+            <td style="padding:0;"><select class="cell-sel" data-tp-chg="inline-hour" data-field="endHour" data-id="${escHtml(it.id)}">${optsHtml(TB.HOURS, it.endHour)}</select></td>
             <td>${escHtml(it.applicantType)}</td>
             <td>${escHtml(it.workType)}</td>
             <td>${escHtml(it.region)}</td>
@@ -647,9 +661,13 @@
       `;
     }
 
-    render() {
+    render(opts = {}) {
       const ledger = this.getLedger();
       if (!ledger) return;
+
+      const prevWrap = this.mount.querySelector('.grid-wrap, .scroll-body');
+      const prevTop = (!opts.resetScroll && prevWrap) ? prevWrap.scrollTop : 0;
+      const prevLeft = (!opts.resetScroll && prevWrap) ? prevWrap.scrollLeft : 0;
 
       const topBar = `
         <div class="filter-bar">
@@ -669,6 +687,18 @@
         : this._renderMonthView(ledger);
 
       this.mount.innerHTML = `${topBar}${body}${this._renderModal(ledger)}`;
+
+      if (!opts.resetScroll && (prevTop || prevLeft)) {
+        const nextWrap = this.mount.querySelector('.grid-wrap, .scroll-body');
+        if (nextWrap) {
+          nextWrap.scrollTop = prevTop;
+          nextWrap.scrollLeft = prevLeft;
+          requestAnimationFrame(() => {
+            nextWrap.scrollTop = prevTop;
+            nextWrap.scrollLeft = prevLeft;
+          });
+        }
+      }
     }
   }
 
