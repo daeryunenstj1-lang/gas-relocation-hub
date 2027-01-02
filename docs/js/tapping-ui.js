@@ -85,6 +85,11 @@
 
     _bindDelegation() {
       this.mount.addEventListener('click', (e) => {
+        if (e.target && e.target.dataset && e.target.dataset.tpBackdrop === '1') {
+          this.editingId = null;
+          this.render();
+          return;
+        }
         const btn = e.target.closest('[data-tp-act]');
         if (!btn) return;
         const act = btn.dataset.tpAct;
@@ -559,14 +564,14 @@
       const txt = (name, val, ph = '') => `<input class="inp" name="${name}" value="${escHtml(val)}" placeholder="${escHtml(ph)}" style="width:100%;" />`;
 
       return `
-        <div class="profile-modal-bg" data-tp-act="close-modal">
-          <div class="profile-modal" style="max-width:560px;max-height:88vh;display:flex;flex-direction:column;" onclick="event.stopPropagation()">
+        <div class="profile-modal-bg" data-tp-backdrop="1">
+          <div class="profile-modal" style="max-width:560px;max-height:88vh;display:flex;flex-direction:column;">
             <div class="profile-hd">
               <div>
                 <div style="font-size:15px;font-weight:800;color:var(--text);">${isNew ? '천공 · 차단작업 신규 신청' : '천공 · 차단작업 상세 편집'}</div>
                 <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${it.syncKey ? `공정표 연동 키: ${escHtml(it.syncKey)}` : '개별 등록 (안전지원팀 · 공사관리팀 · 외부업체)'}</div>
               </div>
-              <button class="btn-glass" style="padding:5px 8px;" data-tp-act="close-modal">${this.ico('x')}</button>
+              <button type="button" class="btn-glass" style="min-width:38px;min-height:38px;justify-content:center;padding:6px;flex-shrink:0;" data-tp-act="close-modal" aria-label="닫기">${this.ico('x')}</button>
             </div>
 
             <form id="tpEditForm" style="overflow-y:auto;padding:12px 18px;display:flex;flex-direction:column;gap:14px;" onsubmit="return false;">
@@ -618,12 +623,12 @@
 
             <div class="profile-ft" style="flex-wrap:wrap;">
               <div style="display:flex;gap:6px;">
-                ${!isNew ? `<button class="btn-glass is-danger" data-tp-act="delete-item" data-id="${escHtml(it.id)}">${this.ico('trash')} 삭제</button>` : ''}
-                ${it.projectId ? `<button class="btn-glass" data-tp-act="open-linked-project" data-pid="${escHtml(it.projectId)}">${this.ico('board')} 연동 공사 열기</button>` : ''}
+                ${!isNew ? `<button type="button" class="btn-glass is-danger" data-tp-act="delete-item" data-id="${escHtml(it.id)}">${this.ico('trash')} 삭제</button>` : ''}
+                ${it.projectId ? `<button type="button" class="btn-glass" data-tp-act="open-linked-project" data-pid="${escHtml(it.projectId)}">${this.ico('board')} 연동 공사 열기</button>` : ''}
               </div>
               <div style="display:flex;gap:6px;">
-                <button class="btn-glass" data-tp-act="close-modal">취소</button>
-                <button class="btn-glass is-active" data-tp-act="save-modal">${this.ico('check')} 저장</button>
+                <button type="button" class="btn-glass" data-tp-act="close-modal">취소</button>
+                <button type="button" class="btn-glass is-active" data-tp-act="save-modal">${this.ico('check')} 저장</button>
               </div>
             </div>
           </div>
