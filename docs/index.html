@@ -723,24 +723,68 @@
     }
     .stage-file-item:last-child { border-bottom: none; }
 
-    /* Docs 2D split */
-    .docs-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr; overflow: hidden; }
-    .tree-col {
-      border-right: 1px solid var(--glass-divider);
-      background: rgba(10, 15, 28, 0.22);
-      padding: var(--sp-8) var(--sp-8) 92px;
-      overflow-y: auto; display: flex; flex-direction: column; gap: 3px;
+    /* 2차원 자료실 3단계 세로 드릴다운 탐색기 (연간 90건+ 대응, 중첩 박스 0개) */
+    .vault-crumb {
+      flex-shrink: 0;
+      display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+      overflow-x: auto; scrollbar-width: none;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--glass-divider);
+      background: rgba(10, 15, 28, 0.34);
+      font-size: 11.5px;
     }
-    .tree-col button {
-      width: 100%; border: none; background: transparent; text-align: left;
-      padding: 8px 10px; border-radius: 10px; display: flex; align-items: center;
-      justify-content: space-between; gap: 6px; cursor: pointer;
-      color: var(--muted); font-weight: 600;
+    .vault-crumb::-webkit-scrollbar { display: none; }
+    .vault-crumb-btn {
+      border: none; background: transparent; padding: 3px 6px; border-radius: 7px;
+      color: var(--muted); font-weight: 600; font-size: 11.5px;
+      display: inline-flex; align-items: center; gap: 4px;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
     }
-    .tree-col button:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
-    .tree-col button.active {
-      background: var(--accent-soft); color: var(--accent); font-weight: 700;
-      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.34);
+    .vault-crumb-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+    .vault-crumb-cur {
+      color: var(--accent); font-weight: 700; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; max-width: 200px; flex-shrink: 0;
+    }
+    .vault-sep { color: var(--muted); opacity: 0.55; flex-shrink: 0; }
+    .vault-row {
+      width: 100%; border: none; border-bottom: 1px solid var(--glass-divider); border-radius: 0;
+      background: transparent; padding: 11px 2px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; text-align: left; color: var(--text);
+      transition: background 0.14s, padding-left 0.14s;
+    }
+    .vault-row:hover { background: rgba(255, 255, 255, 0.045); padding-left: 4px; }
+    .vault-row.is-all-link { background: rgba(16, 185, 129, 0.06); padding: 10px 6px; }
+    .vault-left {
+      display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;
+    }
+    .vault-ico {
+      width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+      background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.28);
+      color: var(--accent); display: flex; align-items: center; justify-content: center;
+    }
+    .vault-ico.is-empty {
+      background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.10);
+      color: var(--muted);
+    }
+    .vault-title {
+      font-size: 13px; font-weight: 700; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .vault-sub {
+      font-size: 11px; color: var(--muted); margin-top: 1px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .vault-right {
+      display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--muted);
+      font-size: 11.5px; font-weight: 600;
+    }
+    .vault-cnt {
+      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: rgba(52, 211, 153, 0.15); color: #6ee7b7;
+    }
+    .vault-cnt.is-zero {
+      background: rgba(255, 255, 255, 0.06); color: var(--muted); font-weight: 600;
     }
 
     /* Tools 평탄화 리스트 */
@@ -823,7 +867,10 @@
     }
     .mobile-dock-btn.hidden { display: none !important; }
     .mobile-dock-btn .sf-ico { width: 19px; height: 19px; vertical-align: 0; transition: width 0.22s ease, height 0.22s ease; }
-    .mobile-dock-btn-txt { max-height: 14px; overflow: hidden; opacity: 1; white-space: nowrap; transition: max-height 0.22s ease, opacity 0.18s ease, transform 0.2s ease; }
+    .mobile-dock-btn-txt, .dock-txt {
+      display: block; max-height: 14px; overflow: hidden; opacity: 1; white-space: nowrap;
+      transition: max-height 0.2s ease, opacity 0.15s ease, transform 0.18s ease;
+    }
     .mobile-dock-btn.is-active {
       background: var(--accent-soft);
       color: var(--accent);
@@ -831,12 +878,15 @@
       box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.32);
     }
 
-    /* 스크롤 다운 시 제자리 글자 숨김 + 아이콘 축소 (1탭 즉시 클릭 유지) */
-    .mobile-dock-root.is-compact .mobile-dock-pill { max-width: 288px; padding: 4px 6px; }
-    .mobile-dock-root.is-compact .mobile-dock-pill.has-extra { max-width: 336px; }
+    /* 스크롤 다운 시 제자리 글자 완전 숨김 + 아이콘만 슬림 축소 (1탭 즉시 클릭 유지) */
+    .mobile-dock-root.is-compact .mobile-dock-pill { max-width: 248px; padding: 4px 6px; }
+    .mobile-dock-root.is-compact .mobile-dock-pill.has-extra { max-width: 288px; }
     .mobile-dock-root.is-compact .mobile-dock-btn { height: 34px; gap: 0; padding: 2px; }
-    .mobile-dock-root.is-compact .mobile-dock-btn .sf-ico { width: 16px; height: 16px; }
-    .mobile-dock-root.is-compact .mobile-dock-btn-txt { max-height: 0; opacity: 0; transform: translateY(3px); }
+    .mobile-dock-root.is-compact .mobile-dock-btn .sf-ico { width: 17px; height: 17px; }
+    .mobile-dock-root.is-compact .mobile-dock-btn-txt,
+    .mobile-dock-root.is-compact .dock-txt {
+      max-height: 0; opacity: 0; margin: 0; font-size: 0; line-height: 0; transform: translateY(4px); pointer-events: none;
+    }
 
     /* 전체 2×2 글래스 시트 (알약 바로 위) */
     html:not(.mode-desktop) .mobile-dock-backdrop.is-open {
@@ -1050,7 +1100,7 @@
         <div class="hd-left">
           <div class="hd-logo" id="hdLogo"></div>
           <div id="hdTitle" class="hd-title">공사통합관리</div>
-          <span class="ver-pill">v1.4.2</span>
+          <span class="ver-pill">v1.4.3</span>
         </div>
 
         <!-- PC (>= 960px) 역할별 1줄 상단 탭바 (동적 렌더링) -->
@@ -1126,14 +1176,18 @@
             <div id="gcalMount" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;"></div>
           </section>
 
-          <!-- TAB 3: 2차원 문서함 / 공유 도면·서류 제출함 -->
+          <!-- TAB 3: 2차원 자료실 (공사별→공종 / 공종별→공사 3단계 세로 탐색기) -->
           <section id="tab-docs" class="view-pane hidden">
             <div class="filter-bar">
               <div class="seg">
                 <button id="axProj" class="active">공사별→공종</button>
                 <button id="axStage">공종별→공사</button>
               </div>
-              <select id="docScope" class="inp">
+              <div style="position:relative;display:flex;align-items:center;flex-shrink:0;">
+                <span data-ico="search" style="position:absolute;left:8px;color:var(--muted);pointer-events:none;"></span>
+                <input id="docSearch" class="inp" style="width:116px;padding-left:25px;" placeholder="공사·파일 검색" />
+              </div>
+              <select id="docScope" class="inp" style="flex-shrink:0;">
                 <option value="ALL">전체 구분</option>
                 <option value="SHARED">공유 가능</option>
                 <option value="INTERNAL">사내용</option>
@@ -1141,10 +1195,8 @@
               <div style="flex:1;"></div>
               <button id="btnQuickUpload" class="btn-glass is-active" onclick="quickUploadAny()"><span data-ico="upload"></span>파일 등록</button>
             </div>
-            <div class="docs-split">
-              <div id="docTree" class="tree-col"></div>
-              <div id="docList" class="scroll-body"></div>
-            </div>
+            <div id="docCrumb"></div>
+            <div id="docExplorer" class="scroll-body"></div>
           </section>
 
           <!-- TAB 4: 사외 데이터 자동 통로 & 공식 완료자료 반입 로그 -->
@@ -1351,7 +1403,7 @@
   <script src="./js/calendar-block.js"></script>
   <script src="./js/calendar-ui.js"></script>
   <script>
-    const APP_VERSION = '1.4.2';
+    const APP_VERSION = '1.4.3';
     const GK = window.GlassKit;
     const ASB = window.AuthSessionBlock;
     const SGB = window.SecurityGateBlock;
@@ -1407,13 +1459,16 @@
     let collapsed = new Set();
     let userViewOverride = null;
     let axis2D = 'project';
-    let key2D = 'ALL';
+    const vaultState = { l1: null, l2: null, viewAllInL1: false, onlyWithFiles: false, collapsedMajors: new Set() };
     let drwPid = null;
     let drwTab = 'edit';
     let deferredInstallPrompt = null;
     let toastTimer = null;
 
     const STAGES_2D = ['품의', '인허가', '설계', '계약', '안전', '준공', '공사'];
+    const FOLDER_TO_STAGE_CODE = {
+      품의: 'p_doc', 인허가: 'l_ok', 설계: 'd_des', 계약: 'd_con', 안전: 'd_chk', 준공: 'd_gis', 공사: 'd_chk',
+    };
     const APP_COLS = [['p_doc','공문'],['p_coop','협조'],['p_plan','보고'],['p_bill','청구'],['p_pay','입금'],['p_end_rpt','완료']];
     const PER_COLS = [['l_app','신청'],['l_ok','허가'],['l_done','정산']];
     const DOC_COLS = [['d_des','설계'],['d_cp','방식'],['d_con','계약'],['d_mat','자재'],['d_bp','패스'],['d_chk','기검'],['d_gis','GIS']];
@@ -1764,7 +1819,9 @@
       expandedBoardStage = null;
       expandedCardPid = null;
       expandedDrawerStage = null;
-      key2D = 'ALL';
+      vaultState.l1 = null;
+      vaultState.l2 = null;
+      vaultState.viewAllInL1 = false;
       closeProfileModal();
       closeDrawer();
       dockEngine.resetOnTabChange();
@@ -2809,45 +2866,341 @@
 
     function renderSchedule() { gcalUI.render(); }
 
+    window.vaultGoRoot = () => {
+      vaultState.l1 = null;
+      vaultState.l2 = null;
+      vaultState.viewAllInL1 = false;
+      renderDocs();
+    };
+    window.vaultEnterL1 = (val) => {
+      vaultState.l1 = val;
+      vaultState.l2 = null;
+      vaultState.viewAllInL1 = false;
+      renderDocs();
+      const ex = $('docExplorer');
+      if (ex) ex.scrollTop = 0;
+    };
+    window.vaultEnterL2 = (val) => {
+      vaultState.l2 = val;
+      vaultState.viewAllInL1 = false;
+      renderDocs();
+      const ex = $('docExplorer');
+      if (ex) ex.scrollTop = 0;
+    };
+    window.vaultViewAllL1 = () => {
+      vaultState.l2 = null;
+      vaultState.viewAllInL1 = true;
+      renderDocs();
+      const ex = $('docExplorer');
+      if (ex) ex.scrollTop = 0;
+    };
+    window.vaultToggleOnlyFiles = () => {
+      vaultState.onlyWithFiles = !vaultState.onlyWithFiles;
+      renderDocs();
+    };
+    window.vaultToggleMajor = (m) => {
+      if (vaultState.collapsedMajors.has(m)) vaultState.collapsedMajors.delete(m);
+      else vaultState.collapsedMajors.add(m);
+      renderDocs();
+    };
+    window.vaultClearSearch = () => {
+      if ($('docSearch')) $('docSearch').value = '';
+      renderDocs();
+    };
+    window.vaultOpenSearchProject = (pid) => {
+      axis2D = 'project';
+      if ($('docSearch')) $('docSearch').value = '';
+      window.vaultEnterL1(pid);
+    };
+
+    function renderVaultFileRow(f, prof) {
+      const p = board.get(f.pid);
+      return `<div class="list-row">
+        <div class="card-top">
+          <div class="card-title" style="display:flex;align-items:center;gap:6px;">${ico('file')} <span>${f.name}</span></div>
+          <span class="pill ${f.scope === 'SHARED' ? 'c-done' : 'c-err'}">${f.scope === 'SHARED' ? '공유' : '사내용'}</span>
+        </div>
+        <div class="card-meta">
+          <span>${p ? p.name : f.pid} · ${f.stage} · ${f.date}</span>
+          ${prof.canChangeScope ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
+        </div>
+        <div style="font-size:11px;color:var(--muted);">원본 1곳: /자료실/${f.pid}/${f.stage}</div>
+      </div>`;
+    }
+
     function renderDocs() {
       const prof = session.profile;
       const sc = prof.canSeeInternalDocs ? $('docScope').value : 'ALL';
       const sf = scopedFiles().filter((f) => sc === 'ALL' || f.scope === sc);
+      const q = ($('docSearch') ? $('docSearch').value : '').trim().toLowerCase();
       $('axProj').classList.toggle('active', axis2D === 'project');
       $('axStage').classList.toggle('active', axis2D === 'stage');
 
       const visibleStages = prof.canSeeApproval ? STAGES_2D : STAGES_2D.filter((s) => s !== '품의');
+      const allProjects = board.filter({ allowedIds: prof.allowedProjectIds }).all();
+      const crumbEl = $('docCrumb');
+      const expEl = $('docExplorer');
+      const footerHtml = `<footer class="app-footer">${window.renderAppFooterHtml()}</footer>`;
 
-      let lt = `<button class="${key2D === 'ALL' ? 'active' : ''}" onclick="key2D='ALL';renderDocs()"><span>전체</span><span>${sf.length}</span></button>`;
-      if (axis2D === 'project') {
-        scopedBoard().all().forEach((p) => {
-          const c = sf.filter((f) => f.pid === p.projectId).length;
-          lt += `<button class="${key2D === 'P:' + p.projectId ? 'active' : ''}" onclick="key2D='P:${p.projectId}';renderDocs()"><span style="overflow:hidden;text-overflow:ellipsis;display:inline-flex;align-items:center;gap:5px;">${ico('folder')} ${p.name}</span><span>${c}</span></button>`;
-        });
-      } else {
-        visibleStages.forEach((s) => {
-          const c = sf.filter((f) => f.stage === s).length;
-          lt += `<button class="${key2D === 'S:' + s ? 'active' : ''}" onclick="key2D='S:${s}';renderDocs()"><span style="display:inline-flex;align-items:center;gap:5px;">${ico('folder')} ${s}</span><span>${c}</span></button>`;
-        });
-      }
-      $('docTree').innerHTML = lt;
-
-      const out = key2D === 'ALL' ? sf : key2D.startsWith('P:') ? sf.filter((f) => f.pid === key2D.slice(2)) : sf.filter((f) => f.stage === key2D.slice(2));
-      $('docList').innerHTML = (out.length ? out.map((f) => {
-        const p = board.get(f.pid);
-        return `<div class="list-row">
-          <div class="card-top">
-            <div class="card-title" style="display:flex;align-items:center;gap:6px;">${ico('file')} <span>${f.name}</span></div>
-            <span class="pill ${f.scope === 'SHARED' ? 'c-done' : 'c-err'}">${f.scope === 'SHARED' ? '공유' : '사내용'}</span>
-          </div>
-          <div class="card-meta">
-            <span>${p ? p.name : f.pid} · ${f.stage} · ${f.date}</span>
-            ${prof.canChangeScope ? `<button class="btn-glass" style="padding:3px 7px;font-size:11px;" onclick="toggleFileScopeById('${f.id}')">구분변경</button>` : ''}
-          </div>
-          <div style="font-size:11px;color:var(--muted);">원본 1곳: /저장소/${f.pid}/${f.stage}</div>
+      // 검색어가 입력된 경우: 90건+ 공사·공종·파일에서 즉시 일치 항목 표시
+      if (q) {
+        crumbEl.innerHTML = `<div class="vault-crumb">
+          <span class="vault-crumb-cur">${ico('search')} "${q}" 검색 결과</span>
+          <div style="flex:1;"></div>
+          <button type="button" class="vault-crumb-btn" onclick="vaultClearSearch()">${ico('x')} 검색 해제</button>
         </div>`;
-      }).join('') : `<div style="text-align:center;padding:44px;color:var(--muted);">표시할 파일이 없습니다.</div>`)
-        + `<footer class="app-footer">${window.renderAppFooterHtml()}</footer>`;
+
+        const hitProjects = allProjects.filter((p) =>
+          p.name.toLowerCase().includes(q) || p.projectId.toLowerCase().includes(q) ||
+          p.majorGroup.toLowerCase().includes(q) || p.minorGroup.toLowerCase().includes(q)
+        );
+        const hitFiles = sf.filter((f) => {
+          const p = board.get(f.pid);
+          return f.name.toLowerCase().includes(q) || f.stage.toLowerCase().includes(q) || (p && p.name.toLowerCase().includes(q));
+        });
+
+        let html = '';
+        if (hitProjects.length) {
+          html += `<div class="tools-sec-title">${ico('folder')} 일치 공사 폴더 (${hitProjects.length}건)</div>`;
+          hitProjects.forEach((p) => {
+            const c = sf.filter((f) => f.pid === p.projectId).length;
+            html += `<button type="button" class="vault-row" onclick="vaultOpenSearchProject('${p.projectId}')">
+              <div class="vault-left">
+                <span class="vault-ico ${c === 0 ? 'is-empty' : ''}">${ico('folder')}</span>
+                <div style="min-width:0;">
+                  <div class="vault-title">${p.name}</div>
+                  <div class="vault-sub">${p.majorGroup} · ${p.minorGroup} · ${p.status}</div>
+                </div>
+              </div>
+              <div class="vault-right">
+                <span class="vault-cnt ${c === 0 ? 'is-zero' : ''}">${c}건</span>
+                ${ico('chevronRight')}
+              </div>
+            </button>`;
+          });
+        }
+        if (hitFiles.length) {
+          html += `<div class="tools-sec-title">${ico('file')} 일치 파일 (${hitFiles.length}건)</div>`;
+          html += hitFiles.map((f) => renderVaultFileRow(f, prof)).join('');
+        }
+        expEl.innerHTML = (html || `<div style="text-align:center;padding:44px;color:var(--muted);">"${q}"에 일치하는 공사나 파일이 없습니다.</div>`) + footerHtml;
+        return;
+      }
+
+      // ==================== 1) 공사별 → 공종 3단계 세로 탐색 ====================
+      if (axis2D === 'project') {
+        // [1단계] 루트: 공사 목록만 세로로 표시 (파일 미노출)
+        if (!vaultState.l1) {
+          crumbEl.innerHTML = '';
+          let html = `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0 4px;font-size:11.5px;color:var(--muted);">
+            <span>전체 공사 <b style="color:var(--text);">${allProjects.length}건</b> · 등록 파일 <b style="color:var(--accent);">${sf.length}건</b></span>
+            <span>공사를 탭해 들어가세요</span>
+          </div>`;
+          let lastM = '', lastS = '';
+          allProjects.forEach((p) => {
+            if (p.majorGroup !== lastM) {
+              lastM = p.majorGroup; lastS = '';
+              const isCol = vaultState.collapsedMajors.has(lastM);
+              const mCnt = allProjects.filter((x) => x.majorGroup === lastM).length;
+              html += `<div class="sec-major" onclick="vaultToggleMajor('${lastM}')"><span>${ico(isCol ? 'chevronRight' : 'chevronDown')} ${lastM}</span><span style="color:var(--muted);font-size:11px;">${mCnt}건</span></div>`;
+            }
+            if (vaultState.collapsedMajors.has(p.majorGroup)) return;
+            if (p.minorGroup !== lastS) {
+              lastS = p.minorGroup;
+              html += `<div class="sec-minor">${lastS}</div>`;
+            }
+            const c = sf.filter((f) => f.pid === p.projectId).length;
+            html += `<button type="button" class="vault-row" onclick="vaultEnterL1('${p.projectId}')">
+              <div class="vault-left">
+                <span class="vault-ico ${c === 0 ? 'is-empty' : ''}">${ico('folder')}</span>
+                <div style="min-width:0;">
+                  <div class="vault-title">${p.name}</div>
+                  <div class="vault-sub">${p.projectId} · ${p.status}</div>
+                </div>
+              </div>
+              <div class="vault-right">
+                <span class="vault-cnt ${c === 0 ? 'is-zero' : ''}">${c}건</span>
+                ${ico('chevronRight')}
+              </div>
+            </button>`;
+          });
+          expEl.innerHTML = html + footerHtml;
+          return;
+        }
+
+        const proj = board.get(vaultState.l1);
+        if (!proj) { vaultState.l1 = null; renderDocs(); return; }
+        const projFiles = sf.filter((f) => f.pid === proj.projectId);
+
+        // [2단계] 선택한 공사 안 -> 공종 폴더 세로 목록
+        if (!vaultState.l2 && !vaultState.viewAllInL1) {
+          crumbEl.innerHTML = `<div class="vault-crumb">
+            <button type="button" class="vault-crumb-btn" onclick="vaultGoRoot()">${ico('chevronLeft')} 공사 목록</button>
+            <span class="vault-sep">/</span>
+            <span class="vault-crumb-cur" title="${proj.name}">${proj.name}</span>
+          </div>`;
+
+          let html = `<button type="button" class="vault-row is-all-link" onclick="vaultViewAllL1()">
+            <div class="vault-left">
+              <span class="vault-ico">${ico('layers')}</span>
+              <div style="min-width:0;">
+                <div class="vault-title">이 공사 전체 파일 보기</div>
+                <div class="vault-sub">${proj.majorGroup} · ${proj.minorGroup} · ${proj.status}</div>
+              </div>
+            </div>
+            <div class="vault-right">
+              <span class="vault-cnt ${projFiles.length === 0 ? 'is-zero' : ''}">${projFiles.length}건</span>
+              ${ico('chevronRight')}
+            </div>
+          </button>`;
+
+          visibleStages.forEach((st) => {
+            const c = projFiles.filter((f) => f.stage === st).length;
+            html += `<button type="button" class="vault-row" onclick="vaultEnterL2('${st}')">
+              <div class="vault-left">
+                <span class="vault-ico ${c === 0 ? 'is-empty' : ''}">${ico('folder')}</span>
+                <div style="min-width:0;">
+                  <div class="vault-title">${st}</div>
+                  <div class="vault-sub">/자료실/${proj.projectId}/${st}</div>
+                </div>
+              </div>
+              <div class="vault-right">
+                <span class="vault-cnt ${c === 0 ? 'is-zero' : ''}">${c}건</span>
+                ${ico('chevronRight')}
+              </div>
+            </button>`;
+          });
+          expEl.innerHTML = html + footerHtml;
+          return;
+        }
+
+        // [3단계] 공사 > 공종(또는 전체) -> 실제 파일 목록
+        const stageName = vaultState.l2;
+        const out = stageName ? projFiles.filter((f) => f.stage === stageName) : projFiles;
+        crumbEl.innerHTML = `<div class="vault-crumb">
+          <button type="button" class="vault-crumb-btn" onclick="vaultGoRoot()">공사 목록</button>
+          <span class="vault-sep">/</span>
+          <button type="button" class="vault-crumb-btn" onclick="vaultEnterL1('${proj.projectId}')">${ico('chevronLeft')} ${proj.name}</button>
+          <span class="vault-sep">/</span>
+          <span class="vault-crumb-cur">${stageName || '전체 파일'} (${out.length}건)</span>
+        </div>`;
+
+        const uploadTargetStage = stageName || '안전';
+        const uploadBar = role !== 'AUDITOR' ? `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0 4px;">
+          <span style="font-size:11.5px;color:var(--muted);">총 <b style="color:var(--text);">${out.length}건</b>의 파일</span>
+          <button type="button" class="btn-glass is-active" style="padding:4px 9px;font-size:11px;" onclick="quickUpload('${proj.projectId}','${uploadTargetStage}')">${ico('upload')} 이 폴더에 등록</button>
+        </div>` : '';
+        expEl.innerHTML = uploadBar + (out.length
+          ? out.map((f) => renderVaultFileRow(f, prof)).join('')
+          : `<div style="text-align:center;padding:42px 12px;color:var(--muted);">등록된 파일이 없습니다.</div>`) + footerHtml;
+        return;
+      }
+
+      // ==================== 2) 공종별 → 공사 3단계 세로 탐색 ====================
+      // [1단계] 루트: 공종 폴더만 세로로 표시 (파일 미노출)
+      if (!vaultState.l1) {
+        crumbEl.innerHTML = '';
+        let html = `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0 4px;font-size:11.5px;color:var(--muted);">
+          <span>공종 분류 <b style="color:var(--text);">${visibleStages.length}개</b> · 등록 파일 <b style="color:var(--accent);">${sf.length}건</b></span>
+          <span>공종을 탭해 들어가세요</span>
+        </div>`;
+        visibleStages.forEach((st) => {
+          const stFiles = sf.filter((f) => f.stage === st);
+          const projCount = new Set(stFiles.map((f) => f.pid)).size;
+          html += `<button type="button" class="vault-row" onclick="vaultEnterL1('${st}')">
+            <div class="vault-left">
+              <span class="vault-ico ${stFiles.length === 0 ? 'is-empty' : ''}">${ico('folder')}</span>
+              <div style="min-width:0;">
+                <div class="vault-title">${st}</div>
+                <div class="vault-sub">파일 보유 공사 ${projCount}건</div>
+              </div>
+            </div>
+            <div class="vault-right">
+              <span class="vault-cnt ${stFiles.length === 0 ? 'is-zero' : ''}">${stFiles.length}건</span>
+              ${ico('chevronRight')}
+            </div>
+          </button>`;
+        });
+        expEl.innerHTML = html + footerHtml;
+        return;
+      }
+
+      const stageName = vaultState.l1;
+      const stageFiles = sf.filter((f) => f.stage === stageName);
+
+      // [2단계] 선택한 공종 안 -> 공사 폴더 세로 목록 (파일 있는 공사 우선)
+      if (!vaultState.l2 && !vaultState.viewAllInL1) {
+        crumbEl.innerHTML = `<div class="vault-crumb">
+          <button type="button" class="vault-crumb-btn" onclick="vaultGoRoot()">${ico('chevronLeft')} 공종 목록</button>
+          <span class="vault-sep">/</span>
+          <span class="vault-crumb-cur">${stageName}</span>
+          <div style="flex:1;"></div>
+          <button type="button" class="btn-glass ${vaultState.onlyWithFiles ? 'is-active' : ''}" style="padding:2px 8px;font-size:10.5px;" onclick="vaultToggleOnlyFiles()">
+            ${vaultState.onlyWithFiles ? '파일있는 공사만' : '전체 공사 보기'}
+          </button>
+        </div>`;
+
+        let html = `<button type="button" class="vault-row is-all-link" onclick="vaultViewAllL1()">
+          <div class="vault-left">
+            <span class="vault-ico">${ico('layers')}</span>
+            <div style="min-width:0;">
+              <div class="vault-title">${stageName} 전체 파일 모아보기</div>
+              <div class="vault-sub">모든 공사의 ${stageName} 파일 한 번에 보기</div>
+            </div>
+          </div>
+          <div class="vault-right">
+            <span class="vault-cnt ${stageFiles.length === 0 ? 'is-zero' : ''}">${stageFiles.length}건</span>
+            ${ico('chevronRight')}
+          </div>
+        </button>`;
+
+        const projWithCnt = allProjects
+          .map((p) => ({ p, c: stageFiles.filter((f) => f.pid === p.projectId).length }))
+          .filter((x) => !vaultState.onlyWithFiles || x.c > 0)
+          .sort((a, b) => b.c - a.c);
+
+        if (!projWithCnt.length) {
+          html += `<div style="text-align:center;padding:40px 12px;color:var(--muted);">이 공종에 등록된 파일이 있는 공사가 없습니다.</div>`;
+        } else {
+          projWithCnt.forEach(({ p, c }) => {
+            html += `<button type="button" class="vault-row" onclick="vaultEnterL2('${p.projectId}')">
+              <div class="vault-left">
+                <span class="vault-ico ${c === 0 ? 'is-empty' : ''}">${ico('folder')}</span>
+                <div style="min-width:0;">
+                  <div class="vault-title">${p.name}</div>
+                  <div class="vault-sub">${p.majorGroup} · ${p.minorGroup} · ${p.status}</div>
+                </div>
+              </div>
+              <div class="vault-right">
+                <span class="vault-cnt ${c === 0 ? 'is-zero' : ''}">${c}건</span>
+                ${ico('chevronRight')}
+              </div>
+            </button>`;
+          });
+        }
+        expEl.innerHTML = html + footerHtml;
+        return;
+      }
+
+      // [3단계] 공종 > 공사(또는 전체) -> 실제 파일 목록
+      const targetPid = vaultState.l2;
+      const targetProj = targetPid ? board.get(targetPid) : null;
+      const out = targetPid ? stageFiles.filter((f) => f.pid === targetPid) : stageFiles;
+      crumbEl.innerHTML = `<div class="vault-crumb">
+        <button type="button" class="vault-crumb-btn" onclick="vaultGoRoot()">공종 목록</button>
+        <span class="vault-sep">/</span>
+        <button type="button" class="vault-crumb-btn" onclick="vaultEnterL1('${stageName}')">${ico('chevronLeft')} ${stageName}</button>
+        <span class="vault-sep">/</span>
+        <span class="vault-crumb-cur">${targetProj ? targetProj.name : '전체 파일'} (${out.length}건)</span>
+      </div>`;
+
+      const uploadBar = (role !== 'AUDITOR' && targetProj) ? `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0 4px;">
+        <span style="font-size:11.5px;color:var(--muted);">총 <b style="color:var(--text);">${out.length}건</b>의 파일</span>
+        <button type="button" class="btn-glass is-active" style="padding:4px 9px;font-size:11px;" onclick="quickUpload('${targetProj.projectId}','${stageName}')">${ico('upload')} 이 폴더에 등록</button>
+      </div>` : '';
+      expEl.innerHTML = uploadBar + (out.length
+        ? out.map((f) => renderVaultFileRow(f, prof)).join('')
+        : `<div style="text-align:center;padding:42px 12px;color:var(--muted);">등록된 파일이 없습니다.</div>`) + footerHtml;
     }
 
     function renderLogs() {
@@ -3094,11 +3447,12 @@
       memos.unshift({ pid, scope: role === 'ADMIN' ? 'INTERNAL' : 'SHARED', author: role === 'CONTRACTOR' ? '협력사' : '담당부서', text: t, at: nowStr() });
       persist(); renderAll(); renderDrawer(); toast('메모 저장됨');
     };
-    window.quickUpload = (pid) => {
+    window.quickUpload = (pid, targetStage) => {
       if (role === 'AUDITOR') return;
-      const n = prompt(`${role === 'CONTRACTOR' ? '제출할' : '등록할'} 파일명 입력 (예: 시공사진.jpg)`);
-      if (!n || !n.trim()) return;
+      const folderStage = targetStage || '안전';
       const p = board.get(pid);
+      const n = prompt(`[${p ? p.name : pid} / ${folderStage}]\n${role === 'CONTRACTOR' ? '제출할' : '등록할'} 파일명 입력 (예: 시공사진.jpg)`);
+      if (!n || !n.trim()) return;
       const direction = role === 'CONTRACTOR' ? '사외→사내' : '사내→사외';
       const gate = SGB.SecurityGate.inspectTransfer({
         filename: n.trim(),
@@ -3114,16 +3468,28 @@
         return;
       }
       files.unshift({
-        id: 'F' + Date.now(), pid, stage: '안전', stageCode: 'd_chk',
+        id: 'F' + Date.now(), pid, stage: folderStage, stageCode: FOLDER_TO_STAGE_CODE[folderStage] || 'd_chk',
         name: n.trim(), scope: 'SHARED', by: role === 'CONTRACTOR' ? '협력사' : '담당부서',
         date: new Date().toISOString().slice(2, 10).replace(/-/g, '.'),
       });
       persist(); renderAll(); if (drwPid === pid) renderDrawer();
-      toast(`"${n.trim()}" 보안 통로 통과 · 등록됨`);
+      toast(`"${n.trim()}" (${folderStage}) 보안 통로 통과 · 등록됨`);
     };
     window.quickUploadAny = () => {
-      const p = scopedBoard().all()[0];
-      if (p) quickUpload(p.projectId);
+      let pid = null;
+      let st = '안전';
+      if (axis2D === 'project' && vaultState.l1) {
+        pid = vaultState.l1;
+        if (vaultState.l2) st = vaultState.l2;
+      } else if (axis2D === 'stage' && vaultState.l1) {
+        st = vaultState.l1;
+        if (vaultState.l2) pid = vaultState.l2;
+      }
+      if (!pid) {
+        const p = scopedBoard().all()[0];
+        pid = p ? p.projectId : null;
+      }
+      if (pid) quickUpload(pid, st);
       else toast('먼저 공사를 1건 이상 등록해 주세요.');
     };
     window.runGateTest = (filename, scope, direction) => {
@@ -3274,8 +3640,9 @@
     };
     $('qSearch').oninput = renderBoard;
     $('qRegion').onchange = renderAll;
-    $('axProj').onclick = () => { axis2D = 'project'; key2D = 'ALL'; renderDocs(); };
-    $('axStage').onclick = () => { axis2D = 'stage'; key2D = 'ALL'; renderDocs(); };
+    $('axProj').onclick = () => { axis2D = 'project'; vaultState.l1 = null; vaultState.l2 = null; vaultState.viewAllInL1 = false; renderDocs(); };
+    $('axStage').onclick = () => { axis2D = 'stage'; vaultState.l1 = null; vaultState.l2 = null; vaultState.viewAllInL1 = false; renderDocs(); };
+    $('docSearch').oninput = renderDocs;
     $('docScope').onchange = renderDocs;
 
     // 잠금(portrait/landscape) 상태일 때는 폰을 돌려도 역회전·레이아웃 잠금으로 절대 풀리지 않음
