@@ -15,26 +15,71 @@
   const WORK_TYPES = ['', '주·예정', '야·예정', '주/신청', '야/신청', '주/확정', '야/확정', '주/완료', '야/완료'];
 
   const DEFAULT_STAGES = [
+    // 1. 품의 (접수 · 계획 · 완료)
     ['p_doc', '품의', '접수', '공문'],
     ['p_coop', '품의', '접수', '협조'],
     ['p_plan', '품의', '계획', '보고'],
     ['p_bill', '품의', '계획', '청구'],
     ['p_pay', '품의', '계획', '입금'],
     ['p_end_rpt', '품의', '완료', '완료'],
+    // 2. 인허가 (전공 · 착공 · 후공)
     ['l_app', '인허가', '전공', '신청'],
+    ['l_pay', '인허가', '전공', '납부'],
     ['l_ok', '인허가', '전공', '허가'],
+    ['l_doc', '인허가', '착공', '서류'],
+    ['l_dir', '인허가', '착공', '직접'],
+    ['l_mill', '인허가', '착공', '평삭'],
+    ['l_end', '인허가', '후공', '준공'],
     ['l_done', '인허가', '후공', '정산'],
+    // 3. 서류 (전공 · 착공 · 준공)
     ['d_des', '서류', '전공', '설계'],
     ['d_cp', '서류', '전공', '방식'],
     ['d_con', '서류', '전공', '계약'],
     ['d_mat', '서류', '전공', '자재'],
     ['d_bp', '서류', '전공', '패스'],
     ['d_chk', '서류', '착공', '기검'],
+    ['d_pic', '서류', '착공', '사진'],
+    ['d_risk', '서류', '착공', '위험'],
+    ['d_comp', '서류', '준공', '서류'],
     ['d_gis', '서류', '준공', 'GIS'],
+    ['d_hand', '서류', '준공', '인계'],
+    ['d_end_mat', '서류', '준공', '자재'],
   ];
 
+  const GRP_TONE = { 품의: 'app', 인허가: 'per', 서류: 'doc' };
+
+  const STAGE_META = Object.fromEntries(
+    DEFAULT_STAGES.map(([code, grp, sub, name]) => [
+      code,
+      {
+        code,
+        grp,
+        sub,
+        name,
+        tone: GRP_TONE[grp] || 'doc',
+        subLabel: `${grp} · ${sub}`,
+        shortLabel: `[${sub}] ${name}`,
+        fullLabel: `${grp} · ${sub} · ${name}`,
+      },
+    ])
+  );
+
+  const STAGE_GROUPS = (() => {
+    const list = [];
+    DEFAULT_STAGES.forEach(([code, grp, sub, name]) => {
+      const key = `${grp}:${sub}`;
+      let g = list.find((x) => x.key === key);
+      if (!g) {
+        g = { key, grp, sub, label: `${grp} · ${sub}`, tone: GRP_TONE[grp] || 'doc', items: [] };
+        list.push(g);
+      }
+      g.items.push(STAGE_META[code]);
+    });
+    return list;
+  })();
+
   const STAGE_LABELS = Object.fromEntries(
-    DEFAULT_STAGES.map(([code, grp, sub, name]) => [code, `${grp} › ${sub} › ${name}`])
+    DEFAULT_STAGES.map(([code, grp, sub, name]) => [code, `${grp} · ${sub} · ${name}`])
   );
 
   /** 다양한 날짜 문자열('26.12.09', '2026. 12. 19', '2026-12-09')을 'YYYY-MM-DD' 로 통일 */
@@ -321,16 +366,27 @@
     }
 
     static toFullCsv(projects) {
-      const header = ['번호', '대구분', '소구분', '공사명', '공사코드', '구분', '권역', '진행상태', ...DEFAULT_STAGES.map(([, g, , n]) => `${g}_${n}`), '배관1차_시작', '배관1차_종료', '배관1차_구분', '연결1차_시작', '연결1차_종료', '연결1차_구분'];
+      const header = [
+        '번호', '대구분', '소구분', '공사명', '공사코드', '구분', '권역', '진행상태',
+        ...DEFAULT_STAGES.map(([, g, s, n]) => `${g}_${s}_${n}`),
+        '배관1차_시작', '배관1차_종료', '배관1차_구분',
+        '연결1차_시작', '연결1차_종료', '연결1차_구분',
+        '연결2차_시작', '연결2차_종료', '연결2차_구분',
+        '연결3차_시작', '연결3차_종료', '연결3차_구분',
+      ];
       const out = [header.map(this._esc).join(',')];
       projects.forEach((p, idx) => {
         const p1 = p.schedules.pipe_1;
         const c1 = p.schedules.conn_1;
+        const c2 = p.schedules.conn_2;
+        const c3 = p.schedules.conn_3;
         const row = [
           idx + 1, p.majorGroup, p.minorGroup, p.name, p.code, p.costType, p.region, p.status,
           ...DEFAULT_STAGES.map(([code]) => (p.stages[code] ? p.stages[code].displayText : '')),
           p1 ? p1.startDate : '', p1 ? p1.endDate : '', p1 ? p1.workType : '',
           c1 ? c1.startDate : '', c1 ? c1.endDate : '', c1 ? c1.workType : '',
+          c2 ? c2.startDate : '', c2 ? c2.endDate : '', c2 ? c2.workType : '',
+          c3 ? c3.startDate : '', c3 ? c3.endDate : '', c3 ? c3.workType : '',
         ];
         out.push(row.map(this._esc).join(','));
       });
@@ -339,7 +395,7 @@
   }
 
   class LocalProjectRepository {
-    constructor(storageKey = 'gas_relocation_hub_v2') {
+    constructor(storageKey = 'gas_relocation_hub_v3') {
       this.storageKey = storageKey;
     }
     load() {
@@ -377,26 +433,42 @@
       new Project({
         projectId: 'P1', majorGroup: '1. 서울(대규모)', minorGroup: '1) 샘플 A구역 재건축',
         name: '샘플 A구역 본관 이설공사', code: 'EX-27-001', region: '서울', costType: '수탁', status: '공사진행', sortOrder: 1,
-        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료', l_app: '완료', l_ok: '완료', d_des: { status: '완료', fileCount: 2 }, d_cp: '완료', d_con: '완료', d_mat: '완료', d_bp: { status: '완료', fileCount: 1 }, d_chk: '진행' },
+        stages: {
+          p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료',
+          l_app: '완료', l_pay: '완료', l_ok: '완료', l_doc: '완료', l_dir: '진행', l_mill: '요청',
+          d_des: { status: '완료', fileCount: 2 }, d_cp: '완료', d_con: '완료', d_mat: '완료', d_bp: { status: '완료', fileCount: 1 },
+          d_chk: '진행', d_pic: '진행', d_risk: '완료',
+        },
         schedules: {
           pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-04', endDate: '2027-01-06', workType: '주/확정' },
           conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-07', endDate: '2027-01-08', workType: '주/완료' },
           conn_2: { kind: '연결', roundNo: 2, startDate: '2027-01-21', endDate: '2027-01-22', workType: '야/확정' },
+          conn_3: { kind: '연결', roundNo: 3, startDate: '2027-01-28', endDate: '2027-01-29', workType: '야/신청' },
         },
       }),
       new Project({
         projectId: 'P2', majorGroup: '1. 서울(대규모)', minorGroup: '1) 샘플 A구역 재건축',
         name: '샘플 A구역 주변공급관 이설(1공구)', code: 'EX-27-002', region: '서울', costType: '수탁', status: '공사진행', sortOrder: 2,
-        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '진행', l_app: '완료', l_ok: '완료', d_des: { status: '완료', fileCount: 1 }, d_cp: '완료', d_con: '완료', d_mat: '진행', d_bp: '진행' },
+        stages: {
+          p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '진행',
+          l_app: '완료', l_pay: '완료', l_ok: '완료', l_doc: '진행',
+          d_des: { status: '완료', fileCount: 1 }, d_cp: '완료', d_con: '완료', d_mat: '진행', d_bp: '진행',
+          d_chk: '요청', d_risk: '진행',
+        },
         schedules: {
           pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-05', endDate: '2027-01-08', workType: '주/확정' },
           conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-12', endDate: '2027-01-14', workType: '야/확정' },
+          conn_2: { kind: '연결', roundNo: 2, startDate: '2027-01-25', endDate: '2027-01-26', workType: '주/신청' },
         },
       }),
       new Project({
         projectId: 'P3', majorGroup: '1. 서울(대규모)', minorGroup: '1) 샘플 A구역 재건축',
         name: '샘플 A구역 정압기 이설공사', code: 'EX-27-003', region: '서울', costType: '수탁', status: '공사준비', sortOrder: 3,
-        stages: { p_doc: '완료', p_coop: '완료', p_plan: '진행', l_app: '진행', d_des: '완료', d_cp: '진행', d_con: '요청' },
+        stages: {
+          p_doc: '완료', p_coop: '완료', p_plan: '진행',
+          l_app: '진행', l_pay: '요청',
+          d_des: '완료', d_cp: '진행', d_con: '요청', d_mat: '요청',
+        },
         schedules: {
           pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-18', endDate: '2027-01-20', workType: '주·예정' },
           conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-26', endDate: '2027-01-27', workType: '주/신청' },
@@ -405,16 +477,29 @@
       new Project({
         projectId: 'P4', majorGroup: '1. 서울(대규모)', minorGroup: '2) 샘플 B역세권 정비',
         name: '샘플 B역세권 중압본관 이설공사', code: 'EX-27-004', region: '서울', costType: '수탁', status: '공사진행', sortOrder: 4,
-        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료', l_app: '완료', l_ok: '완료', d_des: '완료', d_cp: '완료', d_con: '완료', d_mat: '완료', d_bp: '완료', d_chk: '진행' },
+        stages: {
+          p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료',
+          l_app: '완료', l_pay: '완료', l_ok: '완료', l_doc: '완료', l_dir: '완료', l_mill: '진행',
+          d_des: '완료', d_cp: '완료', d_con: '완료', d_mat: '완료', d_bp: '완료',
+          d_chk: '진행', d_pic: '완료', d_risk: '완료',
+        },
         schedules: {
           pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-11', endDate: '2027-01-14', workType: '야/확정' },
           conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-18', endDate: '2027-01-19', workType: '야/확정' },
+          conn_2: { kind: '연결', roundNo: 2, startDate: '2027-01-24', endDate: '2027-01-24', workType: '야/신청' },
+          conn_3: { kind: '연결', roundNo: 3, startDate: '2027-01-30', endDate: '2027-01-30', workType: '주·예정' },
         },
       }),
       new Project({
         projectId: 'P5', majorGroup: '1. 서울(대규모)', minorGroup: '2) 샘플 B역세권 정비',
         name: '샘플 B역세권 공급관 폐지·연결', code: 'EX-27-005', region: '서울', costType: '수탁', status: '공사완료', sortOrder: 5,
-        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료', p_end_rpt: '완료', l_app: '완료', l_ok: '완료', l_done: '완료', d_des: '완료', d_cp: '완료', d_con: '완료', d_mat: '완료', d_chk: '완료', d_gis: '완료' },
+        stages: {
+          p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료', p_end_rpt: '완료',
+          l_app: '완료', l_pay: '완료', l_ok: '완료', l_doc: '완료', l_dir: '완료', l_mill: '완료', l_end: '완료', l_done: '완료',
+          d_des: '완료', d_cp: '완료', d_con: '완료', d_mat: '완료', d_bp: '완료',
+          d_chk: '완료', d_pic: '완료', d_risk: '완료',
+          d_comp: '완료', d_gis: '완료', d_hand: '완료', d_end_mat: '완료',
+        },
         schedules: {
           pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-04', endDate: '2027-01-04', workType: '주/완료' },
           conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-05', endDate: '2027-01-05', workType: '주/완료' },
@@ -423,17 +508,26 @@
       new Project({
         projectId: 'P6', majorGroup: '2. 경기(대규모)', minorGroup: '1) 샘플 C도로 확장사업',
         name: '샘플 C도로 중압관 이설공사', code: 'EX-27-006', region: '경기', costType: '수탁', status: '공사진행', sortOrder: 6,
-        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '진행', l_app: '완료', l_ok: '완료', d_des: '완료', d_cp: '완료', d_con: '완료', d_mat: '진행' },
+        stages: {
+          p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '진행',
+          l_app: '완료', l_pay: '완료', l_ok: '완료', l_doc: '진행', l_dir: '요청',
+          d_des: '완료', d_cp: '완료', d_con: '완료', d_mat: '진행', d_chk: '진행', d_risk: '완료',
+        },
         schedules: {
           pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-07', endDate: '2027-01-09', workType: '주/확정' },
           conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-14', endDate: '2027-01-15', workType: '주/확정' },
-          conn_2: { kind: '연결', roundNo: 2, startDate: '2027-01-28', endDate: '2027-01-29', workType: '야/신청' },
+          conn_2: { kind: '연결', roundNo: 2, startDate: '2027-01-22', endDate: '2027-01-23', workType: '야/확정' },
+          conn_3: { kind: '연결', roundNo: 3, startDate: '2027-01-28', endDate: '2027-01-29', workType: '야/신청' },
         },
       }),
       new Project({
         projectId: 'P7', majorGroup: '2. 경기(대규모)', minorGroup: '1) 샘플 C도로 확장사업',
         name: '샘플 C도로 인입관 철거·이설', code: 'EX-27-007', region: '경기', costType: '비수탁', status: '공사완료', sortOrder: 7,
-        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료', p_end_rpt: '완료', l_app: '완료', l_ok: '완료', l_done: '진행', d_des: '완료', d_con: '완료', d_chk: '완료', d_gis: '완료' },
+        stages: {
+          p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '완료', p_end_rpt: '완료',
+          l_app: '완료', l_pay: '완료', l_ok: '완료', l_doc: '완료', l_end: '완료', l_done: '진행',
+          d_des: '완료', d_con: '완료', d_chk: '완료', d_pic: '완료', d_comp: '완료', d_gis: '완료', d_hand: '진행', d_end_mat: '요청',
+        },
         schedules: {
           pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-05', endDate: '2027-01-05', workType: '주/완료' },
           conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-06', endDate: '2027-01-06', workType: '주/완료' },
@@ -442,7 +536,11 @@
       new Project({
         projectId: 'P8', majorGroup: '2. 경기(대규모)', minorGroup: '2) 샘플 D택지개발지구',
         name: '샘플 D지구 간선공급관 연결공사', code: 'EX-27-008', region: '경기', costType: '수탁', status: '공사진행', sortOrder: 8,
-        stages: { p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '진행', l_app: '완료', l_ok: '진행', d_des: '완료', d_cp: '완료', d_con: '진행' },
+        stages: {
+          p_doc: '완료', p_coop: '완료', p_plan: '완료', p_bill: '완료', p_pay: '진행',
+          l_app: '완료', l_pay: '진행', l_ok: '진행',
+          d_des: '완료', d_cp: '완료', d_con: '진행', d_risk: '요청',
+        },
         schedules: {
           pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-13', endDate: '2027-01-16', workType: '주/확정' },
           conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-20', endDate: '2027-01-21', workType: '주/신청' },
@@ -460,7 +558,10 @@
       new Project({
         projectId: 'P10', majorGroup: '3. 소규모 · 보수', minorGroup: '1) 서울 소규모',
         name: '샘플 E단지 인입관 이설공사', code: 'EX-27-010', region: '서울', costType: '보수', status: '공사진행', sortOrder: 10,
-        stages: { p_doc: '완료', p_coop: '완료', l_app: '완료', l_ok: '완료', d_des: '완료', d_con: '완료', d_chk: '진행' },
+        stages: {
+          p_doc: '완료', p_coop: '완료', l_app: '완료', l_pay: '완료', l_ok: '완료', l_doc: '완료',
+          d_des: '완료', d_con: '완료', d_chk: '진행', d_pic: '진행', d_risk: '완료',
+        },
         schedules: {
           pipe_1: { kind: '배관', roundNo: 1, startDate: '2027-01-11', endDate: '2027-01-11', workType: '주/확정' },
           conn_1: { kind: '연결', roundNo: 1, startDate: '2027-01-15', endDate: '2027-01-15', workType: '주/확정' },
@@ -486,20 +587,26 @@
     ];
 
     const files = [
-      { id: 'F1', pid: 'P1', stage: '품의', stageCode: 'p_doc', name: '내부_품의서_금액포함.pdf', scope: 'INTERNAL', by: '담당부서', date: '27.01.02' },
-      { id: 'F2', pid: 'P1', stage: '설계', stageCode: 'd_des', name: 'A구역_본관_시공도면_확정.pdf', scope: 'SHARED', by: '설계협력사', date: '27.01.03' },
-      { id: 'F2B', pid: 'P1', stage: '설계', stageCode: 'd_des', name: 'A구역_본관_설계내역서_v2.xlsx', scope: 'INTERNAL', by: '담당부서', date: '27.01.03' },
-      { id: 'F2C', pid: 'P1', stage: '설계', stageCode: 'd_bp', name: '바이패스_기술검토서.pdf', scope: 'SHARED', by: '기술기획팀', date: '27.01.04' },
-      { id: 'F3', pid: 'P1', stage: '안전', stageCode: 'd_chk', name: '위험작업허가신청서_1차.pdf', scope: 'SHARED', by: '협력사(가상)', date: '27.01.05' },
-      { id: 'F4', pid: 'P2', stage: '설계', stageCode: 'd_des', name: 'A구역_공급관_시공도면.pdf', scope: 'SHARED', by: '담당부서', date: '27.01.06' },
-      { id: 'F5', pid: 'P4', stage: '인허가', stageCode: 'l_ok', name: '도로굴착허가서_B역세권.pdf', scope: 'SHARED', by: '인허가담당', date: '27.01.08' },
-      { id: 'F6', pid: 'P5', stage: '준공', stageCode: 'd_gis', name: 'B역세권_폐지연결_준공도.dwg', scope: 'SHARED', by: '협력사(가상)', date: '27.01.06' },
-      { id: 'F7', pid: 'P6', stage: '설계', stageCode: 'd_des', name: 'C도로_중압관_시공도면.pdf', scope: 'SHARED', by: '설계협력사', date: '27.01.07' },
-      { id: 'F8', pid: 'P7', stage: '준공', stageCode: 'd_gis', name: 'C도로_철거_준공도면_최종.pdf', scope: 'SHARED', by: '협력사(가상)', date: '27.01.07' },
+      { id: 'F1', pid: 'P1', stage: '품의 · 접수 · 공문', stageCode: 'p_doc', name: '내부_품의서_금액포함.pdf', scope: 'INTERNAL', by: '담당부서', date: '27.01.02' },
+      { id: 'F2', pid: 'P1', stage: '서류 · 전공 · 설계', stageCode: 'd_des', name: 'A구역_본관_시공도면_확정.pdf', scope: 'SHARED', by: '설계협력사', date: '27.01.03' },
+      { id: 'F2B', pid: 'P1', stage: '서류 · 전공 · 설계', stageCode: 'd_des', name: 'A구역_본관_설계내역서_v2.xlsx', scope: 'INTERNAL', by: '담당부서', date: '27.01.03' },
+      { id: 'F2C', pid: 'P1', stage: '서류 · 전공 · 패스', stageCode: 'd_bp', name: '바이패스_기술검토서.pdf', scope: 'SHARED', by: '기술기획팀', date: '27.01.04' },
+      { id: 'F3', pid: 'P1', stage: '서류 · 착공 · 위험', stageCode: 'd_risk', name: '위험작업허가신청서_1차.pdf', scope: 'SHARED', by: '협력사(가상)', date: '27.01.05' },
+      { id: 'F3B', pid: 'P1', stage: '인허가 · 착공 · 서류', stageCode: 'l_doc', name: '도로굴착_착공계_제출본.pdf', scope: 'SHARED', by: '인허가담당', date: '27.01.05' },
+      { id: 'F3C', pid: 'P1', stage: '서류 · 착공 · 사진', stageCode: 'd_pic', name: 'A구역_착공전_현장사진.jpg', scope: 'SHARED', by: '협력사(가상)', date: '27.01.06' },
+      { id: 'F4', pid: 'P2', stage: '서류 · 전공 · 설계', stageCode: 'd_des', name: 'A구역_공급관_시공도면.pdf', scope: 'SHARED', by: '담당부서', date: '27.01.06' },
+      { id: 'F5', pid: 'P4', stage: '인허가 · 전공 · 허가', stageCode: 'l_ok', name: '도로굴착허가서_B역세권.pdf', scope: 'SHARED', by: '인허가담당', date: '27.01.08' },
+      { id: 'F5B', pid: 'P4', stage: '인허가 · 착공 · 평삭', stageCode: 'l_mill', name: '야간_노면평삭_작업계획서.pdf', scope: 'SHARED', by: '협력사(가상)', date: '27.01.10' },
+      { id: 'F6', pid: 'P5', stage: '서류 · 준공 · GIS', stageCode: 'd_gis', name: 'B역세권_폐지연결_준공도.dwg', scope: 'SHARED', by: '협력사(가상)', date: '27.01.06' },
+      { id: 'F6B', pid: 'P5', stage: '서류 · 준공 · 서류', stageCode: 'd_comp', name: 'B역세권_준공검사원_일체.pdf', scope: 'SHARED', by: '협력사(가상)', date: '27.01.06' },
+      { id: 'F6C', pid: 'P5', stage: '서류 · 준공 · 자재', stageCode: 'd_end_mat', name: 'B역세권_잉여자재_반납내역서.xlsx', scope: 'SHARED', by: '협력사(가상)', date: '27.01.07' },
+      { id: 'F7', pid: 'P6', stage: '서류 · 전공 · 설계', stageCode: 'd_des', name: 'C도로_중압관_시공도면.pdf', scope: 'SHARED', by: '설계협력사', date: '27.01.07' },
+      { id: 'F8', pid: 'P7', stage: '서류 · 준공 · GIS', stageCode: 'd_gis', name: 'C도로_철거_준공도면_최종.pdf', scope: 'SHARED', by: '협력사(가상)', date: '27.01.07' },
+      { id: 'F8B', pid: 'P7', stage: '서류 · 준공 · 인계', stageCode: 'd_hand', name: 'C도로_시설물_인수인계서.pdf', scope: 'SHARED', by: '담당부서', date: '27.01.08' },
     ];
 
     const memos = [
-      { pid: 'P1', scope: 'SHARED', author: '담당부서', text: '@천공팀 1/21~22 야간 2차 연결 일정 사전 협의 완료', at: '01/02 10:15' },
+      { pid: 'P1', scope: 'SHARED', author: '담당부서', text: '@천공팀 1/21~22 야간 2차 연결 · 1/28~29 3차 연결 사전 협의', at: '01/02 10:15' },
       { pid: 'P1', scope: 'INTERNAL', author: '기술검토', text: '바이패스 200A 기술검토 완료', at: '01/02 09:30' },
       { pid: 'P2', scope: 'SHARED', author: '협력사', text: '1/12~14 야간 도로점용 및 교통통제 계획서 제출 예정', at: '01/02 11:05' },
       { pid: 'P4', scope: 'SHARED', author: '천공팀', text: '1/18~19 중압 스토핑 장비 2대 배정 확정', at: '01/02 13:20' },
@@ -520,6 +627,8 @@
     STAGE_STATUSES,
     WORK_TYPES,
     DEFAULT_STAGES,
+    STAGE_META,
+    STAGE_GROUPS,
     STAGE_LABELS,
     normalizeDate,
     shortDate,
