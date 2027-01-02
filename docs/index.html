@@ -280,8 +280,8 @@
       padding: var(--sp-16);
       overflow: hidden;
     }
-    html.mode-portrait .workspace { padding: var(--sp-8); }
-    html.mode-landscape-compact .workspace { padding: var(--sp-8); }
+    html.mode-portrait .workspace { padding: 4px 6px; }
+    html.mode-landscape-compact .workspace { padding: 3px 6px; }
 
     .panel {
       flex: 1;
@@ -296,6 +296,8 @@
       box-shadow: 0 12px 36px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.10);
       overflow: hidden;
     }
+    html.mode-portrait .panel { border-radius: 14px; }
+    html.mode-landscape-compact .panel { border-radius: 12px; }
 
     /* 중첩 패널 절대 금지 가드 */
     .panel .panel {
@@ -313,14 +315,19 @@
       flex-shrink: 0;
       background: rgba(10, 15, 28, 0.24);
       border-bottom: 1px solid var(--glass-divider);
-      padding: var(--sp-8) var(--sp-16);
+      padding: 6px 12px;
       display: flex;
       align-items: center;
-      gap: var(--sp-8);
+      gap: 6px;
       overflow-x: auto;
       scrollbar-width: none;
     }
     .filter-bar::-webkit-scrollbar { display: none; }
+    html.toolbar-collapsed .filter-bar,
+    html.toolbar-collapsed .role-banner { display: none !important; }
+    .toolbar-toggle-btn { display: none; }
+    html.mode-portrait .toolbar-toggle-btn,
+    html.mode-landscape-compact .toolbar-toggle-btn { display: inline-flex; }
 
     .view-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
     .scroll-body {
@@ -350,38 +357,67 @@
     }
     table.sheet thead th {
       position: sticky; z-index: 20;
-      background: rgba(10, 15, 28, 0.88);
+      background: rgba(10, 15, 28, 0.94);
       color: var(--muted); font-weight: 700;
     }
-    table.sheet thead tr:nth-child(1) th { top: 0; height: 24px; }
-    table.sheet thead tr:nth-child(2) th { top: 24px; height: 24px; }
+    table.sheet thead tr:nth-child(1) th { top: 0; height: 22px; }
+    table.sheet thead tr:nth-child(2) th { top: 22px; height: 22px; }
     .sticky-1 {
       position: sticky; left: 0; z-index: 15;
-      background: rgba(10, 15, 28, 0.86);
-      text-align: left !important; width: var(--col1-w);
+      background: rgba(10, 15, 28, 0.96);
+      text-align: left !important; width: var(--col1-w); min-width: var(--col1-w); max-width: var(--col1-w);
     }
-    table.sheet thead .sticky-1 { z-index: 30; background: rgba(10, 15, 28, 0.94); }
+    table.sheet thead .sticky-1 { z-index: 30; background: rgba(10, 15, 28, 0.98); }
     .sticky-2 {
       position: sticky; left: var(--col1-w); z-index: 15;
-      background: rgba(10, 15, 28, 0.86);
-      width: var(--col2-w); box-shadow: 2px 0 0 0 rgba(255, 255, 255, 0.12);
+      background: rgba(10, 15, 28, 0.96);
+      width: var(--col2-w); min-width: var(--col2-w); max-width: var(--col2-w);
+      box-shadow: 2px 0 0 0 rgba(255, 255, 255, 0.14);
     }
-    table.sheet thead .sticky-2 { z-index: 30; background: rgba(10, 15, 28, 0.94); }
+    table.sheet thead .sticky-2 { z-index: 30; background: rgba(10, 15, 28, 0.98); }
+
+    /* 대구분·소구분 행: 왼쪽 고정 2칸(sticky-sec) + 우측 배경 채움(sec-fill) */
     tr.major td {
       background: rgba(52, 211, 153, 0.11) !important;
-      color: #a7f3d0; font-weight: 700; text-align: left !important; height: 28px; cursor: pointer;
+      color: #a7f3d0; font-weight: 700; text-align: left !important; height: 25px; cursor: pointer;
     }
     tr.minor td {
       background: rgba(255, 255, 255, 0.04) !important;
-      color: var(--muted); font-weight: 600; text-align: left !important; height: 25px; cursor: pointer;
+      color: var(--muted); font-weight: 600; text-align: left !important; height: 23px; cursor: pointer;
     }
+    tr.major td.sticky-sec,
+    tr.minor td.sticky-sec {
+      position: sticky; left: 0; z-index: 16;
+      width: calc(var(--col1-w) + var(--col2-w));
+      min-width: calc(var(--col1-w) + var(--col2-w));
+      max-width: calc(var(--col1-w) + var(--col2-w));
+      box-shadow: 2px 0 0 0 rgba(255, 255, 255, 0.14);
+      padding: 0 6px;
+    }
+    tr.major td.sticky-sec { background: #0f2526 !important; }
+    tr.minor td.sticky-sec { background: #131b2e !important; padding-left: 14px; }
+    tr.major td.sec-fill,
+    tr.minor td.sec-fill { border-right: none; }
+    .sec-pin {
+      display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+      overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+    }
+    .sec-cnt {
+      font-size: 10px; font-weight: 600; color: var(--muted);
+      padding: 0 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
     /* 모바일 세로 고밀도 스프레드시트 (좌측 틀고정 + 좌우 스와이프, 한 화면 15~20줄) */
     html.mode-portrait table.sheet { font-size: 11px; }
-    html.mode-portrait table.sheet th, html.mode-portrait table.sheet td { height: 27px; padding: 0 4px; }
-    html.mode-portrait table.sheet thead tr:nth-child(1) th { height: 23px; }
-    html.mode-portrait table.sheet thead tr:nth-child(2) th { top: 23px; height: 23px; }
+    html.mode-portrait table.sheet th, html.mode-portrait table.sheet td { height: 26px; padding: 0 4px; }
+    html.mode-portrait table.sheet thead tr:nth-child(1) th { height: 21px; }
+    html.mode-portrait table.sheet thead tr:nth-child(2) th { top: 21px; height: 21px; }
     html.mode-portrait table.sheet .sticky-1 { width: 124px; min-width: 124px; max-width: 124px; }
     html.mode-portrait table.sheet .sticky-2 { left: 124px; width: 54px; min-width: 54px; max-width: 54px; }
+    html.mode-landscape-compact table.sheet { font-size: 11.5px; }
+    html.mode-landscape-compact table.sheet thead tr:nth-child(1) th { height: 20px; }
+    html.mode-landscape-compact table.sheet thead tr:nth-child(2) th { top: 20px; height: 20px; }
     table.sheet.tp-sheet .sticky-1 {
       position: sticky; left: 0; z-index: 16;
       width: 76px; min-width: 76px; max-width: 76px;
@@ -405,7 +441,7 @@
       background: rgba(52, 211, 153, 0.16) !important;
     }
 
-    /* 2단계 변경 추적 셀 강조: 🟡 내 수정(미저장) vs 🔵 이전 대비 업데이트됨 */
+    /* 2단계 변경 추적 셀 강조: 내 수정(미저장 노랑) vs 이전 대비 업데이트(하늘) */
     .cell-draft {
       box-shadow: inset 0 0 0 1.5px rgba(251, 191, 36, 0.92) !important;
       position: relative;
@@ -433,24 +469,28 @@
       box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.92), 2px 0 0 0 rgba(255, 255, 255, 0.16) !important;
     }
 
-    /* 변경 상태 바 & 1줄 퀵 편집 바 (평탄화 구분선, 중첩 박스 0개) */
+    /* 변경 상태 바 & 1줄 퀵 편집 바 (절대 1줄 유지, 중첩 박스 0개) */
     .change-bar {
       flex-shrink: 0;
-      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-      padding: 5px 12px;
+      display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+      overflow-x: auto; scrollbar-width: none;
+      padding: 3px 8px;
+      min-height: 28px;
       border-bottom: 1px solid var(--glass-divider);
-      background: rgba(10, 15, 28, 0.34);
+      background: rgba(10, 15, 28, 0.36);
       font-size: 11px;
     }
+    .change-bar::-webkit-scrollbar { display: none; }
     .change-legend {
-      display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px;
+      display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10.5px;
+      white-space: nowrap; flex-shrink: 0;
     }
-    .change-legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .change-legend span { display: inline-flex; align-items: center; gap: 3px; }
     .chg-dot {
-      display: inline-block; width: 7px; height: 7px; border-radius: 999px;
+      display: inline-block; width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0;
     }
-    .chg-dot.draft { background: #fbbf24; box-shadow: 0 0 6px rgba(251, 191, 36, 0.8); }
-    .chg-dot.updated { background: #38bdf8; box-shadow: 0 0 6px rgba(56, 189, 248, 0.8); }
+    .chg-dot.draft { background: #fbbf24; box-shadow: 0 0 5px rgba(251, 191, 36, 0.8); }
+    .chg-dot.updated { background: #38bdf8; box-shadow: 0 0 5px rgba(56, 189, 248, 0.8); }
     .btn-glass.is-draft-save {
       background: rgba(251, 191, 36, 0.22); border-color: rgba(251, 191, 36, 0.72);
       color: #fde68a; font-weight: 800;
@@ -461,18 +501,29 @@
     }
     .quick-edit-bar {
       flex-shrink: 0;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-      padding: 6px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: nowrap;
+      overflow-x: auto; scrollbar-width: none;
+      padding: 4px 8px;
+      min-height: 34px;
       border-bottom: 1px solid rgba(52, 211, 153, 0.34);
       background: rgba(16, 185, 129, 0.08);
     }
+    .quick-edit-bar::-webkit-scrollbar { display: none; }
     .qbar-meta {
-      display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; min-width: 0;
+      display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+      font-size: 11.5px; min-width: 0; flex: 0 1 auto; white-space: nowrap;
     }
+    .qbar-name {
+      color: var(--text); font-weight: 700;
+      max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    html.mode-desktop .qbar-name { max-width: 240px; }
     .qbar-ctrl {
-      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; flex-shrink: 0;
     }
-    .qbar-diff { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; }
+    .qbar-ctrl .inp { height: 26px; padding: 2px 7px; font-size: 11.5px; }
+    .qbar-ctrl .btn-glass { padding: 4px 7px; font-size: 11px; }
+    .qbar-diff { font-size: 10.5px; font-weight: 600; padding: 1px 5px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; }
     .qbar-diff.draft { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
     .qbar-diff.updated { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
 
@@ -840,9 +891,19 @@
     }
 
     /* ==================== Lock-Aware Responsive Overrides ==================== */
-    html.mode-portrait { --col1-w: 124px; --col2-w: 54px; --row-h: 27px; }
+    html.mode-portrait { --col1-w: 124px; --col2-w: 54px; --row-h: 26px; }
+    html.mode-portrait .sticky-shell { padding: calc(5px + env(safe-area-inset-top)) 10px 5px; gap: 6px; }
+    html.mode-portrait .hd-logo { width: 24px; height: 24px; border-radius: 7px; }
+    html.mode-portrait .hd-title { font-size: 13.5px; }
+    html.mode-portrait .hd-right { gap: 4px; }
+    html.mode-portrait .hd-right .btn-glass { padding: 4px 7px !important; font-size: 11px !important; }
+    html.mode-portrait .filter-bar { padding: 4px 8px; gap: 5px; }
+    html.mode-portrait .filter-bar .inp { height: 26px; padding: 3px 7px; font-size: 11px; }
+    html.mode-portrait .filter-bar .chip { padding: 3px 8px; font-size: 11px; }
+    html.mode-portrait .filter-bar .seg button { padding: 3px 7px; font-size: 11px; }
+    html.mode-portrait .filter-bar .btn-glass { padding: 4px 7px; font-size: 11px; }
     html.mode-portrait .mini-btns .move-btn { display: none; }
-    html.mode-portrait .ver-pill { font-size: 9.5px; padding: 1px 6px; }
+    html.mode-portrait .ver-pill { font-size: 9.5px; padding: 1px 5px; }
     html.mode-portrait .drawer {
       top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: 84%;
       border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.16);
@@ -857,9 +918,19 @@
     }
     html.mode-portrait .tree-col button { width: auto; white-space: nowrap; gap: 6px; padding: 6px 11px; border: 1px solid var(--glass-border); }
 
-    html.mode-landscape-compact { --col1-w: 150px; --col2-w: 62px; --row-h: 26px; }
-    html.mode-landscape-compact .sticky-shell { padding: 5px 12px; }
-    html.mode-landscape-compact .filter-bar { padding: 5px 12px; }
+    html.mode-landscape-compact { --col1-w: 146px; --col2-w: 58px; --row-h: 25px; }
+    html.mode-landscape-compact .sticky-shell { padding: 3px 10px; gap: 6px; }
+    html.mode-landscape-compact .hd-logo { width: 22px; height: 22px; border-radius: 6px; }
+    html.mode-landscape-compact .hd-title { font-size: 13px; }
+    html.mode-landscape-compact .ver-pill { font-size: 9.5px; padding: 1px 5px; }
+    html.mode-landscape-compact .hd-right { gap: 4px; }
+    html.mode-landscape-compact .hd-right .btn-glass { padding: 3px 7px !important; font-size: 11px !important; }
+    html.mode-landscape-compact .filter-bar { padding: 3px 8px; gap: 5px; }
+    html.mode-landscape-compact .filter-bar .inp { height: 24px; padding: 2px 7px; font-size: 11px; }
+    html.mode-landscape-compact .filter-bar .chip { padding: 2px 7px; font-size: 10.5px; }
+    html.mode-landscape-compact .filter-bar .seg button { padding: 2px 6px; font-size: 10.5px; }
+    html.mode-landscape-compact .filter-bar .btn-glass { padding: 3px 7px; font-size: 10.5px; }
+    html.mode-landscape-compact .role-banner { padding: 3px 10px; font-size: 10.5px; }
     html.mode-landscape-compact .mini-btns .move-btn { display: none; }
 
     .role-banner.auditor { background: var(--warn-soft); color: #fcd34d; }
@@ -929,13 +1000,14 @@
         <div class="hd-left">
           <div class="hd-logo" id="hdLogo"></div>
           <div id="hdTitle" class="hd-title">공사통합관리</div>
-          <span class="ver-pill">v1.4.0</span>
+          <span class="ver-pill">v1.4.1</span>
         </div>
 
         <!-- PC (>= 960px) 역할별 1줄 상단 탭바 (동적 렌더링) -->
         <nav id="desktopTopTabs" class="desktop-top-tabs" aria-label="PC 상단 탭"></nav>
 
         <div class="hd-right">
+          <button id="btnToggleToolbar" class="btn-glass toolbar-toggle-btn" style="padding:5px 7px;font-size:11px;" title="상단 필터 접기/펼치기"></button>
           <button id="btnOrientLock" class="btn-glass" style="padding:5px 8px;font-size:11.5px;" title="화면 방향 잠금 전환"></button>
           <button id="btnInstallApp" class="btn-glass is-active hidden" style="padding:5px 8px;font-size:11.5px;"></button>
           <button id="btnProfileSwitch" class="btn-glass is-active" style="padding:5px 10px;font-size:11.5px;" title="소속 전환 · 1차 설정"></button>
@@ -956,8 +1028,8 @@
           <section id="tab-board" class="view-pane">
             <div class="filter-bar">
               <div style="position:relative;display:flex;align-items:center;flex-shrink:0;">
-                <span data-ico="search" style="position:absolute;left:9px;color:var(--muted);pointer-events:none;"></span>
-                <input id="qSearch" class="inp" style="width:140px;padding-left:28px;" placeholder="공사명·코드" />
+                <span data-ico="search" style="position:absolute;left:8px;color:var(--muted);pointer-events:none;"></span>
+                <input id="qSearch" class="inp" style="width:116px;padding-left:25px;" placeholder="공사명·코드" />
               </div>
               <select id="qRegion" class="inp" style="flex-shrink:0;">
                 <option value="ALL">전체 권역</option>
@@ -968,7 +1040,7 @@
                 <button class="view-btn" data-view="grid">표</button>
                 <button class="view-btn" data-view="card">목록</button>
               </div>
-              <div id="grpBar" style="display:flex;gap:5px;">
+              <div id="grpBar" style="display:flex;gap:4px;">
                 <button class="chip on grp" data-grp="approval" id="grpApprovalChip">품의</button>
                 <button class="chip on grp" data-grp="permit">인허가</button>
                 <button class="chip on grp" data-grp="docs">서류</button>
@@ -982,6 +1054,7 @@
 
             <div id="gridView" class="grid-wrap">
               <table class="sheet">
+                <colgroup id="sColGroup"></colgroup>
                 <thead id="sHead"></thead>
                 <tbody id="sBody"></tbody>
               </table>
@@ -1208,7 +1281,7 @@
   <script src="./js/calendar-block.js"></script>
   <script src="./js/calendar-ui.js"></script>
   <script>
-    const APP_VERSION = '1.4.0';
+    const APP_VERSION = '1.4.1';
     const GK = window.GlassKit;
     const ASB = window.AuthSessionBlock;
     const SGB = window.SecurityGateBlock;
@@ -1878,21 +1951,25 @@
     function renderBoardChangeBar() {
       const dCnt = changeTracker.draftCount('prj');
       const uCnt = changeTracker.updateCount('prj');
+      if (dCnt === 0 && uCnt === 0) {
+        $('boardChangeBar').innerHTML = '';
+        return;
+      }
       $('boardChangeBar').innerHTML = `
         <div class="change-bar">
           <div class="change-legend">
-            <span><i class="chg-dot draft"></i>내 수정(미저장)</span>
-            <span><i class="chg-dot updated"></i>업데이트됨</span>
+            ${dCnt > 0 ? `<span><i class="chg-dot draft"></i>수정 ${dCnt}</span>` : ''}
+            ${uCnt > 0 ? `<span><i class="chg-dot updated"></i>업데이트 ${uCnt}</span>` : ''}
           </div>
-          <div style="flex:1;"></div>
+          <div style="flex:1;min-width:4px;"></div>
           ${uCnt > 0 ? `
-            <button type="button" class="btn-glass is-updated" style="padding:4px 9px;font-size:11px;" onclick="openDiffModal('prj')">${ico('bolt')} 업데이트 ${uCnt}건</button>
-            <button type="button" class="btn-glass" style="padding:4px 8px;font-size:11px;" onclick="markBoardSeen()">확인완료</button>
+            <button type="button" class="btn-glass is-updated" style="padding:3px 8px;font-size:10.5px;" onclick="openDiffModal('prj')">${ico('bolt')} 변경내역</button>
+            <button type="button" class="btn-glass" style="padding:3px 7px;font-size:10.5px;" onclick="markBoardSeen()">확인</button>
           ` : ''}
           ${dCnt > 0 ? `
-            <button type="button" class="btn-glass" style="padding:4px 8px;font-size:11px;" onclick="discardBoardDrafts()">${ico('rotateCcw')} 되돌리기</button>
-            <button type="button" class="btn-glass is-draft-save" style="padding:4px 11px;font-size:11.5px;" onclick="commitBoardDrafts()">${ico('check')} 저장 (${dCnt}건)</button>
-          ` : `<span style="font-size:11px;color:var(--muted);">칸을 1탭해 수정 후 [저장]</span>`}
+            <button type="button" class="btn-glass" style="padding:3px 7px;font-size:10.5px;" onclick="discardBoardDrafts()">${ico('rotateCcw')} 취소</button>
+            <button type="button" class="btn-glass is-draft-save" style="padding:3px 9px;font-size:11px;" onclick="commitBoardDrafts()">${ico('check')} 저장 (${dCnt})</button>
+          ` : ''}
         </div>
       `;
     }
@@ -1913,7 +1990,7 @@
         fieldLabel = '진행상태';
         const cur = boardEffectiveVal(p, 'status', '');
         ctrlHtml = session.profile.canEditStructure
-          ? `<select class="inp" style="min-width:110px;padding:5px 8px;" onchange="stageBoardQuickEdit(this.value)">${statusOptionsHtml(cur)}</select>`
+          ? `<select class="inp" style="min-width:96px;" onchange="stageBoardQuickEdit(this.value)">${statusOptionsHtml(cur)}</select>`
           : `<span class="pill ${cls(cur)}">${cur}</span>`;
       } else if (kind === 'stage') {
         extra = code;
@@ -1922,22 +1999,22 @@
         const fCnt = filesForStage(p.projectId, code).length;
         ctrlHtml = role === 'AUDITOR'
           ? `<span class="pill ${cls(cur)}">${cur || '-'}</span>`
-          : `<select class="inp" style="min-width:100px;padding:5px 8px;" onchange="stageBoardQuickEdit(this.value)">${stageOptionsHtml(cur)}</select>`;
-        fileBtnHtml = `<button type="button" class="btn-glass" style="padding:5px 8px;font-size:11px;" onclick="toggleBoardStage('${p.projectId}','${code}')">${ico('paperclip')} 파일 (${fCnt})</button>`;
+          : `<select class="inp" style="min-width:86px;" onchange="stageBoardQuickEdit(this.value)">${stageOptionsHtml(cur)}</select>`;
+        fileBtnHtml = `<button type="button" class="btn-glass" onclick="toggleBoardStage('${p.projectId}','${code}')">${ico('paperclip')}${fCnt}</button>`;
       } else if (kind === 'sched') {
         const fKey = `${sKind === '배관' ? 'pipe' : 'conn'}_${round}`;
         extra = `${fKey}:${part}`;
-        const partLbl = part === 'startDate' ? '시작일' : part === 'endDate' ? '종료일' : '구분';
-        fieldLabel = `${sKind} ${round}차 ${partLbl}`;
+        const partLbl = part === 'startDate' ? '시작' : part === 'endDate' ? '종료' : '구분';
+        fieldLabel = `${sKind}${round} ${partLbl}`;
         const cur = boardEffectiveVal(p, 'sched', extra);
         if (role === 'AUDITOR') {
           ctrlHtml = `<span class="tag">${cur || '-'}</span>`;
         } else if (part === 'workType') {
-          ctrlHtml = `<select class="inp" style="min-width:110px;padding:5px 8px;" onchange="stageBoardQuickEdit(this.value)">${workOptionsHtml(cur)}</select>`;
+          ctrlHtml = `<select class="inp" style="min-width:96px;" onchange="stageBoardQuickEdit(this.value)">${workOptionsHtml(cur)}</select>`;
         } else {
           ctrlHtml = `
-            <input id="boardQuickDate" class="inp" type="date" value="${cur}" style="min-width:130px;padding:4px 8px;" onchange="stageBoardQuickEdit(this.value)" />
-            <button type="button" class="btn-glass" style="padding:5px 8px;font-size:11px;" onclick="stageBoardQuickEdit('')">비우기</button>
+            <input id="boardQuickDate" class="inp" type="date" value="${cur}" style="width:120px;" onchange="stageBoardQuickEdit(this.value)" />
+            <button type="button" class="btn-glass" onclick="stageBoardQuickEdit('')">비움</button>
           `;
         }
       }
@@ -1946,21 +2023,21 @@
       const draft = changeTracker.getDraft(key);
       const upd = changeTracker.getUpdate(key);
       let hint = '';
-      if (draft) hint = `<span class="qbar-diff draft">미저장: ${draft.oldVal || '(빈칸)'} → ${draft.newVal || '(빈칸)'}</span>`;
-      else if (upd) hint = `<span class="qbar-diff updated">이전 대비: ${upd.oldVal || '(빈칸)'} → ${upd.newVal || '(빈칸)'}</span>`;
+      if (draft) hint = `<span class="qbar-diff draft">${draft.oldVal || '-'}→${draft.newVal || '-'}</span>`;
+      else if (upd) hint = `<span class="qbar-diff updated">${upd.oldVal || '-'}→${upd.newVal || '-'}</span>`;
 
       $('boardQuickBar').innerHTML = `
         <div class="quick-edit-bar">
           <div class="qbar-meta">
-            <b style="color:var(--text);">${p.name}</b>
-            <span class="tag" style="padding:1px 6px;font-size:10.5px;">${fieldLabel}</span>
+            <span class="qbar-name" title="${p.name}">${p.name}</span>
+            <span class="tag" style="padding:1px 5px;font-size:10px;flex-shrink:0;">${fieldLabel}</span>
             ${hint}
           </div>
           <div class="qbar-ctrl">
             ${ctrlHtml}
             ${fileBtnHtml}
-            <button type="button" class="btn-glass" style="padding:5px 8px;font-size:11px;" onclick="openDrawer('${p.projectId}','edit')">상세</button>
-            <button type="button" class="btn-glass" style="padding:5px 7px;" onclick="closeBoardQuickBar()" aria-label="닫기">${ico('x')}</button>
+            <button type="button" class="btn-glass" onclick="openDrawer('${p.projectId}','edit')">상세</button>
+            <button type="button" class="btn-glass" onclick="closeBoardQuickBar()" aria-label="닫기">${ico('x')}</button>
           </div>
         </div>
       `;
@@ -2102,29 +2179,34 @@
       const showPipe = grps.pipe;
       const showConn = grps.conn;
 
+      let cg = `<col style="width:var(--col1-w);"><col style="width:var(--col2-w);">`;
       let h1 = `<tr><th rowspan="2" class="sticky-1">공사명</th><th rowspan="2" class="sticky-2">상태</th>`;
       let h2 = `<tr>`;
-      if (showApp) { h1 += `<th colspan="${APP_COLS.length}">1. 품의</th>`; h2 += APP_COLS.map(([,l]) => `<th style="width:54px;">${l}</th>`).join(''); }
-      if (showPer) { h1 += `<th colspan="${PER_COLS.length}">2. 인허가</th>`; h2 += PER_COLS.map(([,l]) => `<th style="width:54px;">${l}</th>`).join(''); }
-      if (showDoc) { h1 += `<th colspan="${DOC_COLS.length}">3. 서류</th>`; h2 += DOC_COLS.map(([,l]) => `<th style="width:58px;">${l}</th>`).join(''); }
-      if (showPipe) { h1 += `<th colspan="3">배관 1차</th><th colspan="3">배관 2차</th>`; h2 += `<th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:64px;">구분</th><th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:64px;">구분</th>`; }
-      if (showConn) { h1 += `<th colspan="3">연결 1차</th><th colspan="3">연결 2차</th>`; h2 += `<th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:64px;">구분</th><th style="width:64px;">시작</th><th style="width:64px;">종료</th><th style="width:64px;">구분</th>`; }
+      if (showApp) { h1 += `<th colspan="${APP_COLS.length}">1. 품의</th>`; h2 += APP_COLS.map(([,l]) => `<th>${l}</th>`).join(''); cg += APP_COLS.map(() => `<col style="width:52px;">`).join(''); }
+      if (showPer) { h1 += `<th colspan="${PER_COLS.length}">2. 인허가</th>`; h2 += PER_COLS.map(([,l]) => `<th>${l}</th>`).join(''); cg += PER_COLS.map(() => `<col style="width:52px;">`).join(''); }
+      if (showDoc) { h1 += `<th colspan="${DOC_COLS.length}">3. 서류</th>`; h2 += DOC_COLS.map(([,l]) => `<th>${l}</th>`).join(''); cg += DOC_COLS.map(() => `<col style="width:56px;">`).join(''); }
+      if (showPipe) { h1 += `<th colspan="3">배관 1차</th><th colspan="3">배관 2차</th>`; h2 += `<th>시작</th><th>종료</th><th>구분</th><th>시작</th><th>종료</th><th>구분</th>`; cg += `<col style="width:60px;"><col style="width:60px;"><col style="width:60px;"><col style="width:60px;"><col style="width:60px;"><col style="width:60px;">`; }
+      if (showConn) { h1 += `<th colspan="3">연결 1차</th><th colspan="3">연결 2차</th>`; h2 += `<th>시작</th><th>종료</th><th>구분</th><th>시작</th><th>종료</th><th>구분</th>`; cg += `<col style="width:60px;"><col style="width:60px;"><col style="width:60px;"><col style="width:60px;"><col style="width:60px;"><col style="width:60px;">`; }
+      if ($('sColGroup')) $('sColGroup').innerHTML = cg;
       $('sHead').innerHTML = h1 + '</tr>' + h2 + '</tr>';
 
       const span = 2 + (showApp ? APP_COLS.length : 0) + (showPer ? PER_COLS.length : 0) + (showDoc ? DOC_COLS.length : 0) + (showPipe ? 6 : 0) + (showConn ? 6 : 0);
+      const fillSpan = Math.max(0, span - 2);
       let html = '', lastM = '', lastS = '';
 
       list.forEach((p) => {
         if (p.majorGroup !== lastM) {
           lastM = p.majorGroup; lastS = '';
           const col = collapsed.has('M:' + lastM);
-          html += `<tr class="major" onclick="toggleCol('M:${lastM}')"><td colspan="${span}" class="sticky-1">${ico(col ? 'chevronRight' : 'chevronDown')} ${lastM}</td></tr>`;
+          const mCnt = list.filter((x) => x.majorGroup === lastM).length;
+          html += `<tr class="major" onclick="toggleCol('M:${lastM}')"><td colspan="2" class="sticky-sec"><span class="sec-pin">${ico(col ? 'chevronRight' : 'chevronDown')}<span>${lastM}</span><span class="sec-cnt">${mCnt}</span></span></td>${fillSpan > 0 ? `<td colspan="${fillSpan}" class="sec-fill"></td>` : ''}</tr>`;
         }
         if (collapsed.has('M:' + p.majorGroup)) return;
         if (p.minorGroup !== lastS) {
           lastS = p.minorGroup;
           const k = 'S:' + p.majorGroup + '|' + lastS;
-          html += `<tr class="minor" onclick="toggleCol('${k}')"><td colspan="${span}" class="sticky-1" style="padding-left:16px;">${ico(collapsed.has(k) ? 'chevronRight' : 'chevronDown')} ${lastS}</td></tr>`;
+          const sCnt = list.filter((x) => x.majorGroup === p.majorGroup && x.minorGroup === lastS).length;
+          html += `<tr class="minor" onclick="toggleCol('${k}')"><td colspan="2" class="sticky-sec"><span class="sec-pin">${ico(collapsed.has(k) ? 'chevronRight' : 'chevronDown')}<span>${lastS}</span><span class="sec-cnt">${sCnt}</span></span></td>${fillSpan > 0 ? `<td colspan="${fillSpan}" class="sec-fill"></td>` : ''}</tr>`;
         }
         if (collapsed.has('S:' + p.majorGroup + '|' + p.minorGroup)) return;
 
@@ -2742,6 +2824,21 @@
     document.querySelectorAll('.view-btn').forEach((b) => { b.onclick = () => { userViewOverride = b.dataset.view; dockEngine.setCompact(false); renderAll(); }; });
     document.querySelectorAll('.grp').forEach((b) => { b.onclick = () => { grps[b.dataset.grp] = !grps[b.dataset.grp]; renderAll(); }; });
     document.querySelectorAll('.orient-opt').forEach((b) => { b.onclick = () => setOrientationLock(b.dataset.orient); });
+    let toolbarCollapsed = false;
+    function syncToolbarToggleBtn() {
+      const btn = $('btnToggleToolbar');
+      if (!btn) return;
+      document.documentElement.classList.toggle('toolbar-collapsed', toolbarCollapsed);
+      btn.classList.toggle('is-active', toolbarCollapsed);
+      btn.innerHTML = toolbarCollapsed ? `${ico('chevronDown')} 필터` : `${ico('chevronUp')}`;
+      btn.title = toolbarCollapsed ? '상단 필터 펼치기' : '상단 필터 접기 (표 넓게 보기)';
+    }
+    syncToolbarToggleBtn();
+    $('btnToggleToolbar').onclick = () => {
+      toolbarCollapsed = !toolbarCollapsed;
+      syncToolbarToggleBtn();
+    };
+
     $('btnOrientLock').onclick = () => {
       const cycle = ['auto', 'portrait', 'landscape'];
       setOrientationLock(cycle[(cycle.indexOf(orientationLock) + 1) % cycle.length]);

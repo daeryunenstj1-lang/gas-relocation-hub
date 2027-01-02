@@ -502,21 +502,22 @@
       if (!tracker) return '';
       const dCnt = tracker.draftCount('tp');
       const uCnt = tracker.updateCount('tp');
+      if (dCnt === 0 && uCnt === 0) return '';
       return `
         <div class="change-bar">
           <div class="change-legend">
-            <span><i class="chg-dot draft"></i>내 수정(미저장)</span>
-            <span><i class="chg-dot updated"></i>업데이트됨</span>
+            ${dCnt > 0 ? `<span><i class="chg-dot draft"></i>수정 ${dCnt}</span>` : ''}
+            ${uCnt > 0 ? `<span><i class="chg-dot updated"></i>업데이트 ${uCnt}</span>` : ''}
           </div>
-          <div style="flex:1;"></div>
+          <div style="flex:1;min-width:4px;"></div>
           ${uCnt > 0 ? `
-            <button type="button" class="btn-glass is-updated" style="padding:4px 9px;font-size:11px;" data-tp-act="open-diff">${this.ico('bolt')} 업데이트 ${uCnt}건</button>
-            <button type="button" class="btn-glass" style="padding:4px 8px;font-size:11px;" data-tp-act="mark-seen">확인완료</button>
+            <button type="button" class="btn-glass is-updated" style="padding:3px 8px;font-size:10.5px;" data-tp-act="open-diff">${this.ico('bolt')} 변경내역</button>
+            <button type="button" class="btn-glass" style="padding:3px 7px;font-size:10.5px;" data-tp-act="mark-seen">확인</button>
           ` : ''}
           ${dCnt > 0 ? `
-            <button type="button" class="btn-glass" style="padding:4px 8px;font-size:11px;" data-tp-act="discard-drafts">${this.ico('rotateCcw')} 되돌리기</button>
-            <button type="button" class="btn-glass is-draft-save" style="padding:4px 11px;font-size:11.5px;" data-tp-act="commit-drafts">${this.ico('check')} 저장 (${dCnt}건)</button>
-          ` : `<span style="font-size:11px;color:var(--muted);">칸을 1탭해 수정 후 [저장]</span>`}
+            <button type="button" class="btn-glass" style="padding:3px 7px;font-size:10.5px;" data-tp-act="discard-drafts">${this.ico('rotateCcw')} 취소</button>
+            <button type="button" class="btn-glass is-draft-save" style="padding:3px 9px;font-size:11px;" data-tp-act="commit-drafts">${this.ico('check')} 저장 (${dCnt})</button>
+          ` : ''}
         </div>
       `;
     }
@@ -538,36 +539,36 @@
       const upd = tracker ? tracker.getUpdate(key) : null;
 
       let hint = '';
-      if (draft) hint = `<span class="qbar-diff draft">미저장: ${escHtml(draft.oldVal || '(빈칸)')} → ${escHtml(draft.newVal || '(빈칸)')}</span>`;
-      else if (upd) hint = `<span class="qbar-diff updated">이전 대비: ${escHtml(upd.oldVal || '(빈칸)')} → ${escHtml(upd.newVal || '(빈칸)')}</span>`;
+      if (draft) hint = `<span class="qbar-diff draft">${escHtml(draft.oldVal || '-')}→${escHtml(draft.newVal || '-')}</span>`;
+      else if (upd) hint = `<span class="qbar-diff updated">${escHtml(upd.oldVal || '-')}→${escHtml(upd.newVal || '-')}</span>`;
 
       let ctrlHtml = '';
       if (def.type === 'select') {
-        ctrlHtml = `<select id="tpQuickInput" class="inp" style="min-width:110px;padding:5px 8px;" data-tp-chg="quick-select">${optsHtml(def.options, curVal)}</select>`;
+        ctrlHtml = `<select id="tpQuickInput" class="inp" style="min-width:96px;" data-tp-chg="quick-select">${optsHtml(def.options, curVal)}</select>`;
       } else if (def.type === 'date') {
         ctrlHtml = `
-          <input id="tpQuickInput" class="inp" type="date" value="${escHtml(curVal)}" style="min-width:130px;padding:4px 8px;" />
-          <button type="button" class="btn-glass is-active" style="padding:5px 9px;font-size:11.5px;" data-tp-act="quick-apply">적용</button>
+          <input id="tpQuickInput" class="inp" type="date" value="${escHtml(curVal)}" style="width:120px;" />
+          <button type="button" class="btn-glass is-active" data-tp-act="quick-apply">적용</button>
         `;
       } else {
         ctrlHtml = `
-          <input id="tpQuickInput" class="inp" type="text" value="${escHtml(curVal)}" placeholder="${escHtml(def.ph || '')}" style="flex:1;min-width:120px;padding:5px 8px;" />
-          <button type="button" class="btn-glass is-active" style="padding:5px 9px;font-size:11.5px;" data-tp-act="quick-apply">적용</button>
+          <input id="tpQuickInput" class="inp" type="text" value="${escHtml(curVal)}" placeholder="${escHtml(def.ph || '')}" style="width:118px;" />
+          <button type="button" class="btn-glass is-active" data-tp-act="quick-apply">적용</button>
         `;
       }
 
       return `
         <div class="quick-edit-bar">
           <div class="qbar-meta">
-            <span style="color:var(--accent);font-weight:700;">${TB.formatMd(req.date)}(${req.dow})</span>
-            <b style="color:var(--text);">${escHtml(this._displayShort(req))}</b>
-            <span class="tag" style="padding:1px 6px;font-size:10.5px;">${escHtml(def.label)}</span>
+            <span style="color:var(--accent);font-weight:700;flex-shrink:0;">${TB.formatMd(req.date)}</span>
+            <span class="qbar-name" title="${escHtml(this._displayShort(req))}">${escHtml(this._displayShort(req))}</span>
+            <span class="tag" style="padding:1px 5px;font-size:10px;flex-shrink:0;">${escHtml(def.label)}</span>
             ${hint}
           </div>
           <div class="qbar-ctrl">
             ${ctrlHtml}
-            <button type="button" class="btn-glass" style="padding:5px 8px;font-size:11px;" data-tp-act="open-edit" data-id="${escHtml(req.id)}" title="25개 항목 전체 편집">전체편집</button>
-            <button type="button" class="btn-glass" style="padding:5px 7px;" data-tp-act="quick-close" aria-label="닫기">${this.ico('x')}</button>
+            <button type="button" class="btn-glass" data-tp-act="open-edit" data-id="${escHtml(req.id)}" title="25개 항목 전체 편집">전체</button>
+            <button type="button" class="btn-glass" data-tp-act="quick-close" aria-label="닫기">${this.ico('x')}</button>
           </div>
         </div>
       `;
