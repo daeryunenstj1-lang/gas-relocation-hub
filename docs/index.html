@@ -376,13 +376,19 @@
     }
     table.sheet thead .sticky-2 { z-index: 32; background: #090e1a !important; }
 
-    /* 공정표 1단 2차 분류 헤더: 높이 증가 0px + 가로 스크롤 추종 고정 라벨 */
+    /* 공정표 1단 2차 분류 헤더: 높이 증가 0px + 가로 스크롤 추종 고정 라벨 + 접기/펼치기 */
     table.sheet thead tr:nth-child(1) th.grp-th {
       text-align: left !important;
       padding: 0 !important;
       overflow: clip !important;
       border-top: 2px solid transparent;
       border-right: 2px solid rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      user-select: none;
+    }
+    table.sheet thead tr:nth-child(1) th.grp-th:hover { filter: brightness(1.18); }
+    table.sheet thead tr:nth-child(1) th.grp-th.is-folded {
+      text-align: center !important;
     }
     table.sheet thead tr:nth-child(1) th.grp-th.tone-app { border-top-color: rgba(52, 211, 153, 0.78); color: #6ee7b7; background: #0c1f1e; }
     table.sheet thead tr:nth-child(1) th.grp-th.tone-per { border-top-color: rgba(251, 191, 36, 0.78); color: #fcd34d; background: #1d1a10; }
@@ -391,12 +397,75 @@
     .grp-pin {
       position: sticky;
       left: calc(var(--col1-w) + var(--col2-w) + 4px);
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
       padding: 0 6px;
       font-size: 10.5px;
       font-weight: 800;
       letter-spacing: -0.01em;
       white-space: nowrap;
+    }
+    table.sheet.has-bn .grp-pin {
+      left: calc(var(--col1-w) + var(--col2-w) + 82px + 4px);
+    }
+    table.sheet thead tr:nth-child(1) th.grp-th.is-folded .grp-pin {
+      position: static;
+      justify-content: center;
+      padding: 0 2px;
+      font-size: 10px;
+    }
+    .grp-fold-ico {
+      font-size: 9px; opacity: 0.78; font-weight: 900;
+    }
+
+    /* 접힌 2차 분류 요약 셀 */
+    td.grp-sum-cell {
+      cursor: pointer; font-size: 10.5px; font-weight: 700;
+      border-right: 2px solid rgba(255, 255, 255, 0.14);
+      padding: 0 3px !important;
+    }
+    td.grp-sum-cell.is-empty { color: var(--muted); opacity: 0.65; }
+
+    /* 병목 강조 모드 전용: 조건부 sticky-3(현재 병목) 열 + 완료 흐리게 + 누락 경고 */
+    .sticky-3 {
+      position: sticky !important;
+      left: calc(var(--col1-w) + var(--col2-w));
+      z-index: 15;
+      background: #0b1120;
+      width: 82px; min-width: 82px; max-width: 82px;
+      box-shadow: 2px 0 0 0 rgba(255, 255, 255, 0.18);
+      font-size: 10.5px; font-weight: 700; padding: 0 4px !important;
+    }
+    table.sheet thead .sticky-3 { z-index: 32; background: #090e1a !important; color: #fca5a5; }
+    tr.major td.sticky-sec-bn,
+    tr.minor td.sticky-sec-bn {
+      width: calc(var(--col1-w) + var(--col2-w) + 82px);
+      min-width: calc(var(--col1-w) + var(--col2-w) + 82px);
+      max-width: calc(var(--col1-w) + var(--col2-w) + 82px);
+    }
+    table.sheet.is-bottleneck tbody td.c-done:not(.sticky-2):not(.sticky-3) {
+      opacity: 0.28;
+    }
+    table.sheet.is-bottleneck tbody td.bn-warn {
+      box-shadow: inset 0 0 0 2px #f87171 !important;
+      background: #31151d !important;
+      color: #fca5a5 !important;
+      font-weight: 800;
+    }
+    .bn-tag {
+      display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 1px 5px; border-radius: 5px; font-size: 10px; font-weight: 700;
+    }
+    .bn-tag.is-miss { background: rgba(248, 113, 113, 0.26); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.55); }
+    .bn-tag.is-req  { background: rgba(251, 191, 36, 0.22); color: #fcd34d; }
+    .bn-tag.is-prog { background: rgba(56, 189, 248, 0.20); color: #7dd3fc; }
+    .bn-tag.is-ok   { color: #6ee7b7; opacity: 0.72; }
+    .btn-glass.is-bn-active {
+      background: rgba(248, 113, 113, 0.22);
+      border-color: rgba(248, 113, 113, 0.65);
+      color: #fca5a5;
+      font-weight: 800;
     }
 
     /* 표 제목 1탭 정렬 & 정렬모드 구역 배지 */
@@ -1146,7 +1215,7 @@
         <div class="hd-left">
           <div class="hd-logo" id="hdLogo"></div>
           <div id="hdTitle" class="hd-title">공사통합관리</div>
-          <span class="ver-pill">v1.5.0</span>
+          <span class="ver-pill">v1.6.0</span>
         </div>
 
         <!-- PC (>= 960px) 역할별 1줄 상단 탭바 (동적 렌더링) -->
@@ -1175,7 +1244,7 @@
             <div class="filter-bar">
               <div style="position:relative;display:flex;align-items:center;flex-shrink:0;">
                 <span data-ico="search" style="position:absolute;left:8px;color:var(--muted);pointer-events:none;"></span>
-                <input id="qSearch" class="inp" style="width:108px;padding-left:25px;" placeholder="공사명·코드" />
+                <input id="qSearch" class="inp" style="width:102px;padding-left:25px;" placeholder="공사명·코드" />
               </div>
               <select id="qRegion" class="inp" style="flex-shrink:0;">
                 <option value="ALL">전체 권역</option>
@@ -1183,6 +1252,14 @@
                 <option value="경기">경기</option>
               </select>
               <button type="button" id="btnBoardFilter" class="btn-glass" style="padding:4px 8px;font-size:11px;flex-shrink:0;" onclick="openFilterModal()" title="상태·공종별 필터 및 정렬"></button>
+              <div class="seg" id="stagePresetSeg" title="단계별 집중 보기">
+                <button type="button" class="preset-btn active" data-preset="ALL" onclick="setStagePreset('ALL')">전체</button>
+                <button type="button" class="preset-btn" data-preset="PRE" onclick="setStagePreset('PRE')">착공전</button>
+                <button type="button" class="preset-btn" data-preset="CON" onclick="setStagePreset('CON')">시공중</button>
+                <button type="button" class="preset-btn" data-preset="END" onclick="setStagePreset('END')">준공·정산</button>
+              </div>
+              <button type="button" id="btnFoldSubGroups" class="btn-glass" style="padding:4px 8px;font-size:11px;flex-shrink:0;" onclick="toggleFoldAllSubGroups()" title="2차 분류 묶음 접기/펼치기 (진행률 요약)"></button>
+              <button type="button" id="btnBottleneck" class="btn-glass" style="padding:4px 8px;font-size:11px;flex-shrink:0;" onclick="toggleBottleneckMode()" title="완료 흐리게 · 누락 경고 · 현재 병목 열 표시"></button>
               <div class="seg" title="보기 전환">
                 <button class="view-btn" data-view="grid">표</button>
                 <button class="view-btn" data-view="card">목록</button>
@@ -1201,7 +1278,7 @@
             <div id="boardQuickBar"></div>
 
             <div id="gridView" class="grid-wrap">
-              <table class="sheet">
+              <table id="boardTable" class="sheet">
                 <colgroup id="sColGroup"></colgroup>
                 <thead id="sHead"></thead>
                 <tbody id="sBody"></tbody>
@@ -1449,7 +1526,7 @@
   <script src="./js/calendar-block.js"></script>
   <script src="./js/calendar-ui.js"></script>
   <script>
-    const APP_VERSION = '1.5.0';
+    const APP_VERSION = '1.6.0';
     const GK = window.GlassKit;
     const ASB = window.AuthSessionBlock;
     const SGB = window.SecurityGateBlock;
@@ -1502,6 +1579,9 @@
     let activeNav = session.profile.defaultTab;
     let moreSheetOpen = false;
     let grps = { approval: true, permit: true, docs: true, pipe: true, conn: true };
+    let stagePreset = 'ALL'; // 'ALL' | 'PRE' | 'CON' | 'END'
+    let foldedSubGroups = new Set(); // 예: '품의:접수', '인허가:전공'
+    let bottleneckMode = false;
     let collapsed = new Set();
     let userViewOverride = null;
     let axis2D = 'project';
@@ -1516,6 +1596,17 @@
     const DOC_COLS = PB.DEFAULT_STAGES.filter(([, g]) => g === '서류').map(([c, , , n]) => [c, n]);
     const STAGE_META = PB.STAGE_META;
     const STAGE_GROUPS = PB.STAGE_GROUPS;
+    const STAGE_PRESETS = {
+      ALL: { label: '전체', subKeys: null, pipe: true, conn: true },
+      PRE: { label: '착공전', subKeys: new Set(['품의:접수', '품의:계획', '인허가:전공', '서류:전공']), pipe: false, conn: false },
+      CON: { label: '시공중', subKeys: new Set(['인허가:착공', '서류:착공']), pipe: true, conn: true },
+      END: { label: '준공·정산', subKeys: new Set(['품의:완료', '인허가:후공', '서류:준공']), pipe: false, conn: false },
+    };
+    const MANDATORY_PRE_STAGES = [
+      ['l_ok', '허가'],
+      ['d_risk', '위험'],
+      ['d_chk', '기검'],
+    ];
     function stageLabelOf(code) {
       return (STAGE_META[code] && STAGE_META[code].fullLabel) || code;
     }
@@ -2672,35 +2763,167 @@
       }
     }
 
-    function renderGrid(list) {
+    function getVisibleSubGroupsForBoard() {
       const prof = session.profile;
-      const showApp = grps.approval && prof.canSeeApproval;
-      const showPer = grps.permit && role !== 'TAPPING';
-      const showDoc = grps.docs;
-      const showPipe = grps.pipe;
-      const showConn = grps.conn;
+      const preset = STAGE_PRESETS[stagePreset] || STAGE_PRESETS.ALL;
+      return STAGE_GROUPS.filter((g) => {
+        if (g.grp === '품의' && !(grps.approval && prof.canSeeApproval)) return false;
+        if (g.grp === '인허가' && !(grps.permit && role !== 'TAPPING')) return false;
+        if (g.grp === '서류' && !grps.docs) return false;
+        if (preset.subKeys && !preset.subKeys.has(g.key)) return false;
+        return true;
+      });
+    }
+
+    function syncBoardViewButtons() {
+      document.querySelectorAll('.preset-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.preset === stagePreset);
+      });
+      const foldBtn = $('btnFoldSubGroups');
+      if (foldBtn) {
+        const vis = getVisibleSubGroupsForBoard();
+        const allFolded = vis.length > 0 && vis.every((g) => foldedSubGroups.has(g.key));
+        foldBtn.classList.toggle('is-active', allFolded || foldedSubGroups.size > 0);
+        foldBtn.innerHTML = allFolded ? `${ico('chevronRight')} 펼치기` : `${ico('chevronDown')} 요약접기`;
+      }
+      const bnBtn = $('btnBottleneck');
+      if (bnBtn) {
+        bnBtn.classList.toggle('is-bn-active', bottleneckMode);
+        bnBtn.innerHTML = `${ico('alertCircle')} 병목강조`;
+      }
+    }
+
+    window.setStagePreset = (presetKey) => {
+      if (!STAGE_PRESETS[presetKey]) return;
+      stagePreset = presetKey;
+      const preset = STAGE_PRESETS[presetKey];
+      // 프리셋 전환 시 해당 묶음이 보이도록 대분류 칩도 동기화
+      grps.approval = true;
+      grps.permit = true;
+      grps.docs = true;
+      grps.pipe = preset.pipe;
+      grps.conn = preset.conn;
+      document.querySelectorAll('.grp').forEach((b) => {
+        b.classList.toggle('on', Boolean(grps[b.dataset.grp]));
+      });
+      renderBoard();
+      toast(`${preset.label} 집중 보기 적용`);
+    };
+
+    window.toggleSubGroupFold = (key) => {
+      if (foldedSubGroups.has(key)) foldedSubGroups.delete(key);
+      else foldedSubGroups.add(key);
+      renderBoard();
+    };
+
+    window.toggleFoldAllSubGroups = () => {
+      const vis = getVisibleSubGroupsForBoard();
+      if (!vis.length) return;
+      const allFolded = vis.every((g) => foldedSubGroups.has(g.key));
+      if (allFolded) {
+        vis.forEach((g) => foldedSubGroups.delete(g.key));
+        toast('2차 분류 전체 펼치기');
+      } else {
+        vis.forEach((g) => foldedSubGroups.add(g.key));
+        toast('진행률 요약 보기로 접었습니다 (헤더 탭 → 펼침)');
+      }
+      renderBoard();
+    };
+
+    window.toggleBottleneckMode = () => {
+      bottleneckMode = !bottleneckMode;
+      renderBoard();
+      toast(bottleneckMode ? '병목 강조 ON: 완료 흐리게 · 누락 경고 · 현재 병목 표시' : '병목 강조 OFF');
+    };
+
+    function analyzeProjectBottleneck(p) {
+      const hasSched = ['pipe_1', 'pipe_2', 'conn_1', 'conn_2', 'conn_3'].some((k) => {
+        const sd = boardEffectiveVal(p, 'sched', `${k}:startDate`);
+        return Boolean(sd);
+      });
+      const isDoneProj = p.isCompleted;
+      const warnCodes = new Set();
+      let firstMiss = '';
+      if (hasSched && !isDoneProj) {
+        MANDATORY_PRE_STAGES.forEach(([code, shortLbl]) => {
+          const val = boardEffectiveVal(p, 'stage', code);
+          if (val !== '완료') {
+            warnCodes.add(code);
+            if (!firstMiss) firstMiss = `${shortLbl} 누락`;
+          }
+        });
+      }
+      let firstReq = '';
+      let firstProg = '';
+      PB.DEFAULT_STAGES.forEach(([code, , , name]) => {
+        const val = boardEffectiveVal(p, 'stage', code);
+        if (val === '요청' && !firstReq) firstReq = `${name} 요청`;
+        if (val === '진행' && !firstProg) firstProg = `${name} 진행`;
+      });
+
+      if (firstMiss) return { label: firstMiss, cls: 'is-miss', warnCodes };
+      if (firstReq) return { label: firstReq, cls: 'is-req', warnCodes };
+      if (firstProg) return { label: firstProg, cls: 'is-prog', warnCodes };
+      return { label: isDoneProj ? '완료' : '정상', cls: 'is-ok', warnCodes };
+    }
+
+    function summarizeSubGroup(p, g) {
+      let done = 0, req = 0, prog = 0;
+      g.items.forEach((m) => {
+        const v = boardEffectiveVal(p, 'stage', m.code);
+        if (v === '완료') done++;
+        else if (v === '요청') req++;
+        else if (v === '진행') prog++;
+      });
+      const total = g.items.length;
+      if (done === total && total > 0) return { text: `완료 ${done}/${total}`, cls: 'c-done' };
+      if (req > 0) return { text: `요청 ${req}/${total}`, cls: 'c-req' };
+      if (prog > 0) return { text: `진행 ${prog}/${total}`, cls: 'c-prog' };
+      if (done > 0) return { text: `${done}/${total}`, cls: '' };
+      return { text: `0/${total}`, cls: 'is-empty' };
+    }
+
+    function renderGrid(list) {
+      syncBoardViewButtons();
+      const prof = session.profile;
+      const preset = STAGE_PRESETS[stagePreset] || STAGE_PRESETS.ALL;
+      const showPipe = grps.pipe && preset.pipe;
+      const showConn = grps.conn && preset.conn;
       const isFlatSort = boardFilter.sortBy !== 'default';
+      const showBn = bottleneckMode;
+
+      const boardTbl = $('boardTable');
+      if (boardTbl) {
+        boardTbl.classList.toggle('is-bottleneck', showBn);
+        boardTbl.classList.toggle('has-bn', showBn);
+      }
 
       const sInd = (k) => (boardFilter.sortBy === k ? `<span class="sort-ind">${boardFilter.sortDir === 'asc' ? '▲' : '▼'}</span>` : '');
       const sCls = (k) => `sort-th${boardFilter.sortBy === k ? ' is-sorted' : ''}`;
 
-      const visibleSubGroups = STAGE_GROUPS.filter((g) => {
-        if (g.grp === '품의') return showApp;
-        if (g.grp === '인허가') return showPer;
-        if (g.grp === '서류') return showDoc;
-        return false;
-      });
-      const visibleStageItems = visibleSubGroups.flatMap((g) => g.items);
-
+      const visibleSubGroups = getVisibleSubGroupsForBoard();
+      let stageColSpan = 0;
       let cg = `<col style="width:var(--col1-w);"><col style="width:var(--col2-w);">`;
+      if (showBn) cg += `<col style="width:82px;">`;
+
       let h1 = `<tr><th rowspan="2" class="sticky-1 ${sCls('name')}" onclick="toggleHeaderSort('name')" title="1탭: 공사명 정렬">공사명${sInd('name')}</th><th rowspan="2" class="sticky-2 ${sCls('status')}" onclick="toggleHeaderSort('status')" title="1탭: 상태순 정렬">상태${sInd('status')}</th>`;
+      if (showBn) h1 += `<th rowspan="2" class="sticky-3" title="우선 확인 필요한 현재 병목 항목">현재 병목</th>`;
       let h2 = `<tr>`;
+
       visibleSubGroups.forEach((g) => {
-        h1 += `<th colspan="${g.items.length}" class="grp-th tone-${g.tone}"><span class="grp-pin">${g.label}</span></th>`;
-        g.items.forEach((m) => {
-          h2 += `<th class="${sCls('stage:' + m.code)}" onclick="toggleHeaderSort('stage:${m.code}')" title="1탭: ${m.fullLabel} 정렬">${m.name}${sInd('stage:' + m.code)}</th>`;
-          cg += `<col style="width:${g.grp === '서류' ? 54 : 52}px;">`;
-        });
+        const isFolded = foldedSubGroups.has(g.key);
+        if (isFolded) {
+          stageColSpan += 1;
+          h1 += `<th rowspan="2" class="grp-th tone-${g.tone} is-folded" onclick="toggleSubGroupFold('${g.key}')" title="1탭: ${g.label} 펼치기"><span class="grp-pin"><span class="grp-fold-ico">+</span>${g.sub}</span></th>`;
+          cg += `<col style="width:66px;">`;
+        } else {
+          stageColSpan += g.items.length;
+          h1 += `<th colspan="${g.items.length}" class="grp-th tone-${g.tone}" onclick="toggleSubGroupFold('${g.key}')" title="1탭: ${g.label} 요약으로 접기"><span class="grp-pin"><span class="grp-fold-ico">-</span>${g.label}</span></th>`;
+          g.items.forEach((m) => {
+            h2 += `<th class="${sCls('stage:' + m.code)}" onclick="toggleHeaderSort('stage:${m.code}')" title="1탭: ${m.fullLabel} 정렬">${m.name}${sInd('stage:' + m.code)}</th>`;
+            cg += `<col style="width:${g.grp === '서류' ? 54 : 52}px;">`;
+          });
+        }
       });
       if (showPipe) {
         h1 += `<th colspan="3" class="grp-th tone-wrk ${sCls('stage:sched:pipe_1')}" onclick="toggleHeaderSort('stage:sched:pipe_1')" title="1탭: 배관 1차 일정순 정렬"><span class="grp-pin">공사 · 배관 1차${sInd('stage:sched:pipe_1')}</span></th>`
@@ -2718,8 +2941,10 @@
       if ($('sColGroup')) $('sColGroup').innerHTML = cg;
       $('sHead').innerHTML = h1 + '</tr>' + h2 + '</tr>';
 
-      const span = 2 + visibleStageItems.length + (showPipe ? 6 : 0) + (showConn ? 9 : 0);
-      const fillSpan = Math.max(0, span - 2);
+      const leadCols = 2 + (showBn ? 1 : 0);
+      const span = leadCols + stageColSpan + (showPipe ? 6 : 0) + (showConn ? 9 : 0);
+      const fillSpan = Math.max(0, span - leadCols);
+      const secPinCls = showBn ? 'sticky-sec sticky-sec-bn' : 'sticky-sec';
       let html = '', lastM = '', lastS = '';
 
       list.forEach((p) => {
@@ -2728,20 +2953,21 @@
             lastM = p.majorGroup; lastS = '';
             const col = collapsed.has('M:' + lastM);
             const mCnt = list.filter((x) => x.majorGroup === lastM).length;
-            html += `<tr class="major" onclick="toggleCol('M:${lastM}')"><td colspan="2" class="sticky-sec"><span class="sec-pin">${ico(col ? 'chevronRight' : 'chevronDown')}<span>${lastM}</span><span class="sec-cnt">${mCnt}</span></span></td>${fillSpan > 0 ? `<td colspan="${fillSpan}" class="sec-fill"></td>` : ''}</tr>`;
+            html += `<tr class="major" onclick="toggleCol('M:${lastM}')"><td colspan="${leadCols}" class="${secPinCls}"><span class="sec-pin">${ico(col ? 'chevronRight' : 'chevronDown')}<span>${lastM}</span><span class="sec-cnt">${mCnt}</span></span></td>${fillSpan > 0 ? `<td colspan="${fillSpan}" class="sec-fill"></td>` : ''}</tr>`;
           }
           if (collapsed.has('M:' + p.majorGroup)) return;
           if (p.minorGroup !== lastS) {
             lastS = p.minorGroup;
             const k = 'S:' + p.majorGroup + '|' + lastS;
             const sCnt = list.filter((x) => x.majorGroup === p.majorGroup && x.minorGroup === lastS).length;
-            html += `<tr class="minor" onclick="toggleCol('${k}')"><td colspan="2" class="sticky-sec"><span class="sec-pin">${ico(collapsed.has(k) ? 'chevronRight' : 'chevronDown')}<span>${lastS}</span><span class="sec-cnt">${sCnt}</span></span></td>${fillSpan > 0 ? `<td colspan="${fillSpan}" class="sec-fill"></td>` : ''}</tr>`;
+            html += `<tr class="minor" onclick="toggleCol('${k}')"><td colspan="${leadCols}" class="${secPinCls}"><span class="sec-pin">${ico(collapsed.has(k) ? 'chevronRight' : 'chevronDown')}<span>${lastS}</span><span class="sec-cnt">${sCnt}</span></span></td>${fillSpan > 0 ? `<td colspan="${fillSpan}" class="sec-fill"></td>` : ''}</tr>`;
           }
           if (collapsed.has('S:' + p.majorGroup + '|' + p.minorGroup)) return;
         }
 
         const mCnt = scopedMemos().filter((m) => m.pid === p.projectId).length;
         const fCnt = scopedFiles().filter((f) => f.pid === p.projectId).length;
+        const bnInfo = showBn ? analyzeProjectBottleneck(p) : null;
 
         const cell = (code) => {
           const st = boardEffectiveVal(p, 'stage', code);
@@ -2749,8 +2975,9 @@
           const isOpen = expandedBoardStage && expandedBoardStage.pid === p.projectId && expandedBoardStage.code === code;
           const isSel = selectedBoardCell && selectedBoardCell.pid === p.projectId && selectedBoardCell.kind === 'stage' && selectedBoardCell.code === code;
           const chgCls = changeTracker.cellClass(boardCellKey(p.projectId, 'stage', code));
+          const warnCls = bnInfo && bnInfo.warnCodes.has(code) ? 'bn-warn' : '';
           const label = st ? (sfCnt > 0 ? `${st}(${sfCnt})` : st) : (sfCnt > 0 ? `(${sfCnt})` : '');
-          return `<td class="edit ${cls(st)} ${chgCls} ${isOpen || isSel ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','stage','${code}')" title="${stageLabelOf(code)} · 1탭 수정">${label}</td>`;
+          return `<td class="edit ${cls(st)} ${chgCls} ${warnCls} ${isOpen || isSel ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','stage','${code}')" title="${stageLabelOf(code)}${warnCls ? ' · 일정 임박 누락!' : ''} · 1탭 수정">${label}</td>`;
         };
         const sched = (kind, r) => {
           const fKey = `${kind === '배관' ? 'pipe' : 'conn'}_${r}`;
@@ -2765,6 +2992,14 @@
                  `<td class="edit ${cE} ${isSelS && selectedBoardCell.part === 'endDate' ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','sched','${kind}',${r},'endDate')" title="${kind} ${r}차 종료일">${PB.shortDate(ed)}</td>` +
                  `<td class="edit ${cls(wt)} ${cW} ${isSelS && selectedBoardCell.part === 'workType' ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','sched','${kind}',${r},'workType')" title="${kind} ${r}차 구분">${wt}</td>`;
         };
+
+        const stageCellsHtml = visibleSubGroups.map((g) => {
+          if (foldedSubGroups.has(g.key)) {
+            const sum = summarizeSubGroup(p, g);
+            return `<td class="grp-sum-cell ${sum.cls}" onclick="toggleSubGroupFold('${g.key}')" title="${g.label} (${sum.text}) · 탭해서 펼치기">${sum.text}</td>`;
+          }
+          return g.items.map((m) => cell(m.code)).join('');
+        }).join('');
 
         const effStatus = boardEffectiveVal(p, 'status', '');
         const stSel = selectedBoardCell && selectedBoardCell.pid === p.projectId && selectedBoardCell.kind === 'status';
@@ -2785,7 +3020,8 @@
           <td class="sticky-2 edit ${cls(effStatus)} ${stChg} ${stSel ? 'cell-selected' : ''}" onclick="selectBoardCell('${p.projectId}','status')" title="1탭: 진행상태 수정">
             <span style="font-weight:700;font-size:11px;">${effStatus}</span>
           </td>
-          ${visibleStageItems.map((m) => cell(m.code)).join('')}
+          ${showBn ? `<td class="sticky-3" title="${bnInfo.label}"><span class="bn-tag ${bnInfo.cls}">${bnInfo.label}</span></td>` : ''}
+          ${stageCellsHtml}
           ${showPipe ? sched('배관', 1) + sched('배관', 2) : ''}
           ${showConn ? sched('연결', 1) + sched('연결', 2) + sched('연결', 3) : ''}
         </tr>`;
