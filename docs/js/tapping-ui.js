@@ -252,6 +252,7 @@
         workType: val('workType'),
         region: val('region'),
         title,
+        shortTitle: val('shortTitle'),
         status: val('status'),
         permitStatus: val('permitStatus'),
         pressure: val('pressure'),
@@ -468,35 +469,60 @@
         return `${subBar}<div class="scroll-body">${cards || `<div style="text-align:center;padding:40px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</div>`}</div>`;
       }
 
-      // 고밀도 스프레드시트 원장 (좌측 2열 동시 틀고정: 일자 + 공사명 핵심 / 우측 가로 스와이프)
+      // 고밀도 스프레드시트 원장 (좌측 2열 동시 틀고정: 일자 + 간단 공사명 / 우측 가로 스와이프)
+      const col1W = portrait ? 56 : 76;
+      const col2W = portrait ? 108 : 146;
+      const colgroup = `
+        <colgroup>
+          <col style="width:${col1W}px;">
+          <col style="width:${col2W}px;">
+          <col style="width:68px;">
+          <col style="width:62px;">
+          <col style="width:52px;">
+          <col style="width:52px;">
+          <col style="width:72px;">
+          <col style="width:56px;">
+          <col style="width:64px;">
+          <col style="width:210px;">
+          ${this.showSpecCols ? `
+            <col style="width:48px;"><col style="width:48px;"><col style="width:56px;"><col style="width:56px;"><col style="width:64px;"><col style="width:54px;"><col style="width:82px;">
+          ` : ''}
+          ${this.showCostCols ? `
+            <col style="width:80px;"><col style="width:68px;"><col style="width:76px;"><col style="width:54px;"><col style="width:68px;">
+          ` : ''}
+          <col style="width:120px;">
+        </colgroup>
+      `;
+
       const head = `
         <tr>
           <th class="sticky-1">일자</th>
-          <th class="sticky-2">공사명(작업위치)</th>
-          <th style="width:68px;">진행상태</th>
-          <th style="width:62px;">위허신</th>
-          <th style="width:52px;">요청</th>
-          <th style="width:52px;">종료</th>
-          <th style="width:72px;">신청구분</th>
-          <th style="width:56px;">작업</th>
-          <th style="width:64px;">지역</th>
+          <th class="sticky-2">간단 공사명</th>
+          <th>진행상태</th>
+          <th>위허신</th>
+          <th>요청</th>
+          <th>종료</th>
+          <th>신청구분</th>
+          <th>작업</th>
+          <th>지역</th>
+          <th style="text-align:left;padding-left:8px;">전체 공사명(작업위치)</th>
           ${this.showSpecCols ? `
-            <th style="width:48px;">압력</th>
-            <th style="width:48px;">재질</th>
-            <th style="width:56px;">기존관경</th>
-            <th style="width:56px;">신설관경</th>
-            <th style="width:64px;">연결구분</th>
-            <th style="width:54px;">바이패스</th>
-            <th style="width:82px;">시공사</th>
+            <th>압력</th>
+            <th>재질</th>
+            <th>기존관경</th>
+            <th>신설관경</th>
+            <th>연결구분</th>
+            <th>바이패스</th>
+            <th>시공사</th>
           ` : ''}
           ${this.showCostCols ? `
-            <th style="width:80px;">작업비용</th>
-            <th style="width:68px;">수납확인</th>
-            <th style="width:76px;">입금일</th>
-            <th style="width:54px;">비용구분</th>
-            <th style="width:68px;">세금계산서</th>
+            <th>작업비용</th>
+            <th>수납확인</th>
+            <th>입금일</th>
+            <th>비용구분</th>
+            <th>세금계산서</th>
           ` : ''}
-          <th style="min-width:110px;">비고</th>
+          <th>비고</th>
         </tr>
       `;
 
@@ -505,10 +531,8 @@
         const isRed = r.dowIdx === 0 || Boolean(r.holiday);
         const isSat = r.dowIdx === 6 && !r.holiday;
         const dayColor = isRed ? '#f87171' : isSat ? '#60a5fa' : 'var(--text)';
-        const dayText = r.isFirstOfDay
-          ? (portrait ? `${TB.formatMd(r.date)}(${r.dow})` : `${r.dayLabel}(${r.dow})`)
-          : '';
-        const colCount = 10 + (this.showSpecCols ? 7 : 0) + (this.showCostCols ? 5 : 0);
+        const dayText = r.isFirstOfDay ? `${TB.formatMd(r.date)}(${r.dow})` : '';
+        const colCount = 11 + (this.showSpecCols ? 7 : 0) + (this.showCostCols ? 5 : 0);
 
         if (!it) {
           return `
@@ -528,7 +552,7 @@
           <tr>
             <td class="sticky-1" style="color:${dayColor};font-weight:700;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}">${escHtml(dayText)}</td>
             <td class="sticky-2" style="text-align:left;padding-left:6px;cursor:pointer;" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="${escHtml(it.title)} (클릭하여 상세 편집)">
-              ${it.isNightWork ? `<span style="color:#fbbf24;font-weight:800;margin-right:3px;">야</span>` : ''}<span style="font-weight:700;color:var(--text);">${escHtml(it.title)}</span>
+              ${it.isNightWork ? `<span style="color:#fbbf24;font-weight:800;margin-right:3px;">야</span>` : ''}<span style="font-weight:700;color:var(--text);">${escHtml(it.displayShortTitle)}</span>
             </td>
             <td class="edit ${statusCls(it.status)}" style="padding:0;">
               <select class="cell-sel" data-tp-chg="inline-status" data-id="${escHtml(it.id)}">${optsHtml(TB.STATUSES, it.status)}</select>
@@ -541,6 +565,7 @@
             <td>${escHtml(it.applicantType)}</td>
             <td>${escHtml(it.workType)}</td>
             <td>${escHtml(it.region)}</td>
+            <td style="text-align:left;padding-left:7px;cursor:pointer;color:var(--muted);" data-tp-act="open-edit" data-id="${escHtml(it.id)}" title="${escHtml(it.title)}">${escHtml(it.title)}</td>
             ${this.showSpecCols ? `
               <td>${escHtml(it.pressure)}</td>
               <td>${escHtml(it.material)}</td>
@@ -565,8 +590,9 @@
         ${subBar}
         <div class="grid-wrap">
           <table class="sheet tp-sheet">
+            ${colgroup}
             <thead>${head}</thead>
-            <tbody>${body || `<tr><td colspan="20" style="padding:36px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</td></tr>`}</tbody>
+            <tbody>${body || `<tr><td colspan="22" style="padding:36px;color:var(--muted);">표시할 천공·차단 작업이 없습니다.</td></tr>`}</tbody>
           </table>
         </div>
       `;
@@ -611,10 +637,11 @@
                 ${field('신청자', txt('applicantName', it.applicantName, '담당자명'))}
                 ${field('작업구분', sel('workType', TB.WORK_TYPES, it.workType))}
               </div>
-              <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;">
+              <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;">
                 ${field('지역', txt('region', it.region, '예: 북부권역'))}
-                ${field('공사명 (작업위치) *', txt('title', it.title, '공사명 및 연결 차수'))}
+                ${field('간단 공사명 (좌측 고정표기)', txt('shortTitle', it.shortTitle, it.displayShortTitle || '비우면 자동 축약'))}
               </div>
+              ${field('전체 공사명 (작업위치) *', txt('title', it.title, '공사명 및 연결 차수'))}
               <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
                 ${field('진행상태 (공정표 자동연동)', sel('status', TB.STATUSES, it.status))}
                 ${field('위허신 (위험작업허가)', sel('permitStatus', TB.PERMIT_STATUSES, it.permitStatus))}

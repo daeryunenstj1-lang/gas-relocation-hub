@@ -83,6 +83,38 @@
     return '연결신청';
   }
 
+  function deriveShortTitle(title) {
+    let s = String(title || '').trim();
+    if (!s) return '';
+    // 연결 차수/일차 태그를 짧은 표기로 추출 예: (연결1차 1/3일차) -> (1/3), (연결2차) -> (2차)
+    let suffix = '';
+    const dayM = s.match(/\(\s*연결\d+차\s+(\d+\/\d+)일차\s*\)/);
+    const roundM = s.match(/\(\s*연결(\d+)차\s*\)/);
+    const plainDayM = s.match(/\((\d+\/\d+)일차\)/);
+    if (dayM) {
+      suffix = `(${dayM[1]})`;
+      s = s.replace(dayM[0], '');
+    } else if (plainDayM) {
+      suffix = `(${plainDayM[1]})`;
+      s = s.replace(plainDayM[0], '');
+    } else if (roundM) {
+      suffix = `(${roundM[1]}차)`;
+      s = s.replace(roundM[0], '');
+    }
+    s = s
+      .replace(/^샘플\s+/, '')
+      .replace(/관련\s*/g, '')
+      .replace(/이설공사/g, '이설')
+      .replace(/연결공사/g, '연결')
+      .replace(/천공작업/g, '천공')
+      .replace(/차단작업/g, '차단')
+      .replace(/주변공급관/g, '공급관')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (s.length > 11) s = s.slice(0, 11);
+    return suffix ? `${s}${suffix}` : s;
+  }
+
   class TappingRequest {
     constructor(raw = {}) {
       this.id = raw.id || ('TP' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
@@ -94,6 +126,7 @@
       this.workType = raw.workType || '스토핑';
       this.region = raw.region || '';
       this.title = raw.title || '';
+      this.shortTitle = raw.shortTitle || '';
       this.status = STATUSES.includes(raw.status) ? raw.status : '신청중';
       this.permitStatus = PERMIT_STATUSES.includes(raw.permitStatus) ? raw.permitStatus : '미완료';
 
@@ -120,6 +153,10 @@
       this.connRound = Number(raw.connRound || 0);
       this.dayIndex = Number(raw.dayIndex || 0);
       this.totalDays = Number(raw.totalDays || 1);
+    }
+
+    get displayShortTitle() {
+      return (this.shortTitle && this.shortTitle.trim()) ? this.shortTitle.trim() : deriveShortTitle(this.title);
     }
 
     get yearMonth() {
@@ -151,6 +188,7 @@
         workType: this.workType,
         region: this.region,
         title: this.title,
+        shortTitle: this.shortTitle,
         status: this.status,
         permitStatus: this.permitStatus,
         pressure: this.pressure,
